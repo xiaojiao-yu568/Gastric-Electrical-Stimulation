@@ -1,0 +1,2129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>胃电刺激治疗系统 GES-100</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0e7490">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="胃电刺激">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --primary: #0e7490; --primary-dark: #0c4a5e; --accent: #14b8a6;
+    --danger: #dc2626; --warn: #d97706; --ok: #16a34a;
+    --bg: #eef4f7; --card: #ffffff; --line: #dbe6ec;
+    --text: #0f172a; --sub: #64748b;
+    --sidebar: #0c2f3d; --sidebar2: #0e3a4c;
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 15px; overflow: hidden;
+  }
+  #app { display: grid; grid-template-rows: 58px 1fr 34px; grid-template-columns: 208px 1fr; height: 100vh; }
+
+  /* ===== 顶栏 ===== */
+  header {
+    grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 20px;
+    background: var(--card); border-bottom: 1px solid var(--line); z-index: 5;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; color: var(--primary-dark); }
+  .logo .mark { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, var(--primary), var(--accent));
+    display: flex; align-items: center; justify-content: center; color: #fff; font-size: 15px; font-weight: 800; }
+  .logo small { display: block; font-size: 11px; color: var(--sub); font-weight: 400; }
+  .spacer { flex: 1; }
+  .badge { padding: 3px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .badge.patient { background: #e0f2fe; color: #0369a1; }
+  .badge.doctor { background: #fef3c7; color: #92400e; }
+  .badge.st-idle { background: #f1f5f9; color: #475569; }
+  .badge.st-run { background: #dcfce7; color: #166534; }
+  .badge.st-pause { background: #fef9c3; color: #854d0e; }
+  .badge.st-fault { background: #fee2e2; color: #991b1b; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .45; } }
+  #clock { font-variant-numeric: tabular-nums; color: var(--sub); font-size: 13.5px; }
+
+  /* ===== 侧栏 ===== */
+  aside { background: linear-gradient(180deg, var(--sidebar), var(--sidebar2)); padding: 18px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: none; border-radius: 10px;
+    background: transparent; color: #b8d4de; font-size: 15px; cursor: pointer; text-align: left; width: 100%;
+  }
+  .nav-item svg { width: 19px; height: 19px; flex: none; }
+  .nav-item:hover { background: rgba(255,255,255,.07); color: #fff; }
+  .nav-item.active { background: rgba(20,184,166,.22); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
+  aside .foot { margin-top: auto; color: #5f8494; font-size: 11px; line-height: 1.6; padding: 0 8px; }
+
+  /* ===== 主区 ===== */
+  main { overflow-y: auto; padding: 20px 24px; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(15,40,60,.05); }
+  .card h3 { font-size: 14.5px; color: var(--primary-dark); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .card h3 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+  /* 报警条 */
+  #alarmBar { display: none; margin-bottom: 14px; border-radius: 12px; padding: 12px 16px;
+    background: #fef2f2; border: 1.5px solid var(--danger); color: #991b1b; align-items: center; gap: 12px; }
+  #alarmBar.show { display: flex; }
+  #alarmBar.acked { background: #fffbeb; border-color: var(--warn); color: #92400e; }
+  #alarmBar .ic { font-size: 20px; }
+  #alarmBar b { flex: 1; }
+
+  /* 治疗页布局 */
+  .treat-grid { display: grid; grid-template-columns: 400px 1fr; gap: 18px; align-items: start; }
+  .ring-wrap { position: relative; width: 300px; height: 300px; margin: 6px auto 4px; }
+  .ring-wrap svg { transform: rotate(-90deg); }
+  .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  #remainText { font-size: 52px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--primary-dark); letter-spacing: 1px; }
+  #stateText { font-size: 15px; color: var(--sub); }
+  #stateText.err { color: var(--danger); font-weight: 700; }
+
+  .ctrl-row { display: flex; gap: 10px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+  .btn { border: none; border-radius: 10px; padding: 11px 20px; font-size: 14.5px; cursor: pointer; font-weight: 600;
+    background: #e8eef2; color: #334155; transition: .15s; }
+  .btn:hover { filter: brightness(.96); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-go { background: var(--ok); color: #fff; }
+  .btn-warn { background: var(--warn); color: #fff; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--sub); }
+  .btn-lg { padding: 14px 30px; font-size: 16.5px; border-radius: 12px; }
+  .btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+
+  /* 强度 */
+  .intensity { margin-top: 18px; }
+  .intensity .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .intensity .val { font-size: 30px; font-weight: 700; color: var(--primary-dark); font-variant-numeric: tabular-nums; }
+  .intensity .val small { font-size: 14px; color: var(--sub); font-weight: 400; }
+  .intensity .cap { font-size: 12.5px; color: var(--sub); }
+  .int-row { display: flex; align-items: center; gap: 12px; }
+  .ibtn { width: 52px; height: 52px; border-radius: 14px; border: 1.5px solid var(--line); background: #f8fafc;
+    font-size: 26px; font-weight: 700; color: var(--primary-dark); cursor: pointer; }
+  .ibtn:active { background: #e0f2f5; }
+  .ibtn:disabled { opacity: .4; cursor: not-allowed; }
+  .ibar { flex: 1; height: 14px; border-radius: 999px; background: #e8eef2; overflow: hidden; }
+  .ibar > div { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--primary)); border-radius: 999px; transition: width .25s; }
+  .hint { font-size: 12px; color: var(--sub); margin-top: 8px; }
+
+  /* 硬件状态卡（单片机接入检测） */
+  .hw-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hw-led { width: 10px; height: 10px; border-radius: 50%; background: #cbd5e1; flex: none; transition: .2s; }
+  .hw-led.on { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+  .hw-led.off { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+  .hw-led.wait { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+  .hw-line b { font-size: 17px; color: var(--text); }
+  .hw-badge { padding: 3px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: #f1f5f9; color: #475569; }
+  .hw-badge.on { background: #dcfce7; color: #166534; }
+  .hw-badge.run { background: #dcfce7; color: #166534; }
+  .hw-badge.off { background: #fee2e2; color: #991b1b; }
+  .hw-sub { font-size: 12.5px; color: var(--sub); }
+  .hw-detail { margin-top: 8px; font-size: 12.5px; color: var(--sub); line-height: 1.6; }
+
+  /* 通道与波形 */
+  .right-grid { display: grid; gap: 16px; }
+  .ch-row { display: grid; grid-template-columns: 64px 1fr 1fr 110px; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #f8fafc; margin-bottom: 8px; }
+  .ch-row:last-child { margin-bottom: 0; }
+  .ch-name { font-weight: 700; color: var(--primary-dark); font-size: 15px; }
+  .kv { font-size: 13.5px; color: var(--sub); }
+  .kv b { color: var(--text); font-size: 16px; font-variant-numeric: tabular-nums; }
+  .ztag { justify-self: end; font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+  .ztag.ok { background: #dcfce7; color: #166534; }
+  .ztag.hi { background: #fee2e2; color: #991b1b; }
+  .ztag.lo { background: #fef9c3; color: #854d0e; }
+  #waveCv { width: 100%; height: 170px; display: block; background: #fbfdfe; border: 1px solid var(--line); border-radius: 10px; }
+  .wave-legend { display: flex; gap: 16px; font-size: 12px; color: var(--sub); margin-top: 8px; flex-wrap: wrap; }
+  .wave-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip { font-size: 12.5px; background: #f1f5f9; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; color: #334155; }
+  .chip b { color: var(--primary-dark); }
+  .preset-line { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; }
+  .preset-line:last-child { border-bottom: none; }
+  .preset-line span { color: var(--sub); }
+  .preset-line b { font-variant-numeric: tabular-nums; }
+
+  /* 表单 */
+  .sec { margin-bottom: 26px; }
+  .sec > h2 { font-size: 16px; color: var(--primary-dark); margin: 4px 0 12px; padding-left: 10px; border-left: 4px solid var(--accent); }
+  .field { margin-bottom: 16px; }
+  .field label { display: flex; justify-content: space-between; font-size: 13.5px; color: #334155; margin-bottom: 6px; }
+  .field label b { color: var(--primary-dark); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--primary); height: 22px; }
+  input[type=number], input[type=text], input[type=password], select {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px; font-size: 14px; background: #fbfdfe;
+  }
+  input:disabled, select:disabled { background: #eef2f5; color: #94a3b8; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 26px; }
+  .note { font-size: 12px; color: var(--sub); margin-top: 6px; line-height: 1.6; }
+  .note.warn { color: var(--warn); }
+  .seg { display: flex; gap: 0; border: 1.5px solid var(--primary); border-radius: 10px; overflow: hidden; width: fit-content; }
+  .seg button { border: none; padding: 9px 22px; background: #fff; color: var(--primary-dark); font-size: 14px; cursor: pointer; font-weight: 600; }
+  .seg button.on { background: var(--primary); color: #fff; }
+  .switch { position: relative; width: 46px; height: 26px; flex: none; }
+  .switch input { display: none; }
+  .switch i { position: absolute; inset: 0; background: #cbd5e1; border-radius: 999px; cursor: pointer; transition: .2s; }
+  .switch i::after { content: ""; position: absolute; width: 20px; height: 20px; border-radius: 50%; background: #fff; top: 3px; left: 3px; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .switch input:checked + i { background: var(--ok); }
+  .switch input:checked + i::after { left: 23px; }
+  .swrow { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; }
+  .swrow .t { font-size: 14px; }
+  .swrow .t small { display: block; color: var(--sub); font-size: 12px; }
+
+  /* 表格 */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--sub); font-weight: 600; padding: 8px 10px; border-bottom: 1.5px solid var(--line); white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid #edf2f6; vertical-align: top; }
+  tr:hover td { background: #f8fbfd; }
+  .tag-ok { color: var(--ok); font-weight: 700; } .tag-bad { color: var(--danger); font-weight: 700; }
+  .empty { text-align: center; color: var(--sub); padding: 30px 0; font-size: 13.5px; }
+
+  /* 依从性图 */
+  .bars { display: flex; align-items: flex-end; gap: 14px; height: 120px; padding: 0 6px; border-bottom: 1.5px solid var(--line); }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+  .bar-col .bar { width: 55%; max-width: 44px; background: linear-gradient(180deg, var(--accent), var(--primary)); border-radius: 6px 6px 0 0; min-height: 2px; }
+  .bar-col .lbl { font-size: 11px; color: var(--sub); white-space: nowrap; }
+  .bar-col .num { font-size: 11.5px; color: var(--primary-dark); font-weight: 700; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi .n { font-size: 26px; font-weight: 700; color: var(--primary-dark); font-variant-numeric: tabular-nums; }
+  .kpi .n small { font-size: 13px; color: var(--sub); font-weight: 400; }
+  .kpi .t { font-size: 12.5px; color: var(--sub); margin-top: 3px; }
+
+  /* VAS */
+  .vas-row { display: grid; grid-template-columns: 120px 1fr 60px; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
+  .vas-row .nm { font-size: 14.5px; font-weight: 600; }
+  .vas-row .nm small { display: block; font-weight: 400; color: var(--sub); font-size: 11.5px; }
+  .vas-row .sc { font-size: 22px; font-weight: 700; color: var(--primary-dark); text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* 模态 */
+  #overlay { display: none; position: fixed; inset: 0; background: rgba(9, 30, 41, .55); z-index: 50; align-items: center; justify-content: center; }
+  #overlay.show { display: flex; }
+  .modal { background: #fff; border-radius: 16px; width: min(680px, 92vw); max-height: 88vh; overflow-y: auto; padding: 24px 26px; }
+  .modal h2 { font-size: 17px; color: var(--primary-dark); margin-bottom: 14px; }
+  .modal .acts { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+  .ck-row { display: flex; gap: 10px; align-items: flex-start; background: #f0f9ff; border: 1px solid #bae6fd; padding: 12px 14px; border-radius: 10px; margin: 14px 0; font-size: 13.5px; cursor: pointer; }
+  .ck-row input { margin-top: 3px; width: 17px; height: 17px; accent-color: var(--primary); }
+
+  /* toast */
+  #toasts { position: fixed; top: 70px; right: 22px; z-index: 400; display: flex; flex-direction: column; gap: 10px; }
+  .toast { background: #0f172a; color: #fff; padding: 11px 18px; border-radius: 10px; font-size: 13.5px; box-shadow: 0 6px 18px rgba(0,0,0,.25); animation: tin .25s; max-width: 340px; }
+  .toast.ok { background: var(--ok); } .toast.warn { background: var(--warn); } .toast.err { background: var(--danger); }
+  @keyframes tin { from { transform: translateX(30px); opacity: 0; } }
+
+  /* 底栏 */
+  footer { grid-column: 1 / 3; background: var(--sidebar); color: #7fa8b8; display: flex; align-items: center; gap: 26px; padding: 0 20px; font-size: 12px; }
+  footer b { color: #cde7ef; font-weight: 600; }
+  .led { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .led.g { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+  .led.r { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+  .pulse { animation: blink 1.2s infinite; }
+
+  .group-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: #fbfdfe; }
+  .group-item .gn { font-weight: 700; color: var(--primary-dark); flex: 1; }
+  .group-item .gn small { display: block; font-weight: 400; color: var(--sub); font-size: 11.5px; margin-top: 2px; }
+  .group-item.cur { border-color: var(--accent); background: #f0fdfa; }
+
+  .doc-only-label { font-size: 11px; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 6px; font-weight: 600; }
+  .lockbox { text-align: center; padding: 34px 20px; }
+  .lockbox .ic { font-size: 44px; margin-bottom: 12px; }
+
+  /* ===== PWA 安装入口 ===== */
+  .btn-install { display: none; align-items: center; gap: 6px; border: none; border-radius: 9px;
+    background: linear-gradient(135deg, var(--primary), var(--accent)); color: #fff; font-size: 13px;
+    font-weight: 600; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  .btn-install.show { display: inline-flex; }
+  .btn-install:active { filter: brightness(.94); }
+
+  /* ===== 中等宽度：主控与状态改为上下排列 ===== */
+  @media (max-width: 1100px) {
+    .treat-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ===== 手机竖屏适配 ===== */
+  @media (max-width: 820px) {
+    body { font-size: 14.5px; }
+    #app {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr auto;
+      height: 100vh; height: 100dvh;
+    }
+    header { grid-column: 1 / 2; padding: 0 12px; gap: 8px; height: 54px; }
+    .logo { gap: 8px; font-size: 14.5px; min-width: 0; }
+    .logo .mark { width: 28px; height: 28px; border-radius: 8px; font-size: 13px; }
+    .logo > div:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .logo small { display: none; }
+    #clock { display: none; }
+    .badge { font-size: 11px; padding: 3px 8px; }
+    #btnInstall { padding: 6px 10px; font-size: 12px; }
+
+    main { grid-row: 2; padding: 12px 12px 16px; }
+
+    /* 侧栏改为底部导航 */
+    aside { grid-row: 3; grid-column: 1 / 2; flex-direction: row; align-items: stretch;
+      padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); gap: 2px; }
+    .nav-item { flex-direction: column; gap: 3px; font-size: 11px; padding: 8px 2px 7px;
+      border-radius: 8px; justify-content: center; }
+    .nav-item svg { width: 21px; height: 21px; }
+    .nav-item.active { box-shadow: inset 0 3px 0 var(--accent); background: rgba(20,184,166,.16); }
+    aside .foot { display: none; }
+    footer { display: none; }
+
+    .treat-grid { grid-template-columns: 1fr; gap: 12px; }
+    .ring-wrap { width: min(285px, 78vw); height: min(285px, 78vw); }
+    .ring-wrap svg { width: 100%; height: 100%; }
+    #remainText { font-size: clamp(38px, 13vw, 52px); }
+    .ctrl-row { gap: 8px; }
+    .ctrl-row .btn-lg { flex: 1 1 42%; padding: 13px 12px; font-size: 15.5px; }
+    .ibtn { width: 48px; height: 48px; font-size: 24px; }
+    .intensity { margin-top: 14px; }
+    .intensity .top { flex-wrap: wrap; gap: 4px 10px; }
+    .card { padding: 14px; border-radius: 12px; overflow-x: auto; }
+    .ch-row { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+    .ch-name { width: 38px; }
+    .ztag { margin-left: auto; }
+    #waveCv { height: 140px; }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kpi .n { font-size: 22px; }
+    .sec { margin-bottom: 20px; }
+    .vas-row { grid-template-columns: 1fr auto; gap: 6px 12px; }
+    .vas-row .nm { grid-column: 1 / 2; }
+    .vas-row .sc { grid-column: 2 / 3; grid-row: 1; font-size: 19px; }
+    .vas-row input[type=range] { grid-column: 1 / 3; grid-row: 2; }
+    .modal { width: 94vw; padding: 18px 16px; max-height: 90vh; }
+    .guide-flex { flex-direction: column; }
+    .guide-flex > svg { max-width: 100%; height: auto; margin: 0 auto; }
+    #toasts { top: 62px; left: 12px; right: 12px; }
+    .toast { max-width: none; }
+    table { font-size: 12.5px; }
+    th, td { padding: 7px 8px; }
+    #logTable, #auditTable { min-width: 620px; }
+    #logTable.is-empty, #auditTable.is-empty { min-width: 0; }
+    .seg { width: 100%; }
+    .seg button { flex: 1; padding: 9px 6px; font-size: 12.5px; }
+    .group-item { flex-wrap: wrap; }
+    .group-item .gn { flex-basis: 100%; }
+    .pat-layout { grid-template-columns: 1fr; }
+    .login-roles { grid-template-columns: 1fr; }
+    #userInfo { display: none !important; }
+  }
+
+  /* ===== 登录门（临床版） ===== */
+  #loginGate { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(150deg, #0c2f3d 0%, #0e7490 55%, #14b8a6 130%); padding: 20px; }
+  #loginGate.hide { display: none; }
+  .login-card { background: #fff; border-radius: 18px; width: min(560px, 94vw); max-height: 92vh; overflow-y: auto;
+    padding: 30px 34px 24px; box-shadow: 0 18px 60px rgba(4, 24, 33, .45); }
+  .login-card .ttl { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .login-card .ttl .mark { width: 42px; height: 42px; border-radius: 11px; flex: none;
+    background: linear-gradient(135deg, var(--primary), var(--accent)); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; }
+  .login-card .ttl h1 { font-size: 19px; color: var(--primary-dark); }
+  .login-card .ttl small { display: block; font-size: 12px; color: var(--sub); font-weight: 400; margin-top: 2px; }
+  .login-roles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 16px 0 4px; }
+  .role-opt { border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 10px; cursor: pointer; text-align: center; background: #fbfdfe; transition: .15s; }
+  .role-opt:hover { border-color: var(--accent); }
+  .role-opt.on { border-color: var(--primary); background: #f0f9fb; box-shadow: inset 0 0 0 1px var(--primary); }
+  .role-opt .rn { font-size: 14.5px; font-weight: 700; color: var(--primary-dark); }
+  .role-opt .rd { font-size: 11px; color: var(--sub); margin-top: 4px; line-height: 1.5; }
+  #loginErr { display: none; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+    border-radius: 9px; padding: 9px 12px; font-size: 13px; margin-top: 12px; }
+  #loginErr.show { display: block; }
+  .login-foot { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line);
+    font-size: 11.5px; color: var(--sub); text-align: center; line-height: 1.7; }
+
+  /* ===== 角色徽标 ===== */
+  .badge.nurse { background: #e0e7ff; color: #3730a3; }
+  .badge.tech { background: #f1f5f9; color: #475569; }
+
+  /* ===== 治疗页 · 当前患者横幅 ===== */
+  #patBanner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+    border-radius: 12px; padding: 11px 16px; font-size: 13.5px; }
+  #patBanner.unbound { background: #fffbeb; border: 1.5px solid var(--warn); color: #92400e; }
+  #patBanner.bound { background: #f0fdfa; border: 1.5px solid var(--accent); color: #0f766e; }
+  #patBanner b { font-weight: 700; }
+  #patBanner .pb-info { flex: 1; min-width: 220px; line-height: 1.6; }
+
+  /* ===== 患者与处方页 ===== */
+  .pat-layout { display: grid; grid-template-columns: 320px 1fr; gap: 18px; align-items: start; }
+  .pat-item { padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px;
+    cursor: pointer; background: #fbfdfe; }
+  .pat-item:hover { border-color: var(--accent); }
+  .pat-item.cur { border-color: var(--primary); background: #f0f9fb; box-shadow: inset 3px 0 0 var(--primary); }
+  .pat-item .pi-id { font-weight: 700; color: var(--primary-dark); font-size: 14px; }
+  .pat-item .pi-sub { font-size: 12px; color: var(--sub); margin-top: 3px; }
+  .rx-item { border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; margin-bottom: 10px; background: #fbfdfe; }
+  .rx-item .rx-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
+  .rx-item .rx-name { font-weight: 700; color: var(--primary-dark); font-size: 14px; flex: 1; }
+  .rx-item .rx-meta { font-size: 12px; color: var(--sub); line-height: 1.7; }
+  .tag { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
+  .tag.on { background: #dcfce7; color: #166534; }
+  .tag.off { background: #f1f5f9; color: #64748b; }
+  .role-note { border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 14px;
+    background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+
+  /* ===== 故障全屏警示层（报警强制响应） ===== */
+  #faultOverlay { display: none; position: fixed; inset: 0; z-index: 300; padding: 20px;
+    background: rgba(127, 29, 29, .93); align-items: center; justify-content: center; }
+  #faultOverlay.show { display: flex; }
+  .fault-box { background: #fff; border-radius: 18px; width: min(520px, 94vw); padding: 32px 30px 26px;
+    text-align: center; border-top: 8px solid var(--danger); box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .fault-box .fb-ic { font-size: 44px; }
+  .fault-box h2 { color: var(--danger); font-size: 20px; margin: 10px 0 12px; }
+  .fault-box p { font-size: 14px; line-height: 1.8; color: #334155; }
+  #faultText { font-weight: 700; color: #991b1b; }
+  .fault-box .fb-sub { font-size: 12.5px; color: var(--sub); margin: 10px 0 20px; }
+  #btnFaultAck { background: var(--danger); color: #fff; width: 100%; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ 顶栏 ============ -->
+  <header>
+    <div class="logo">
+      <div class="mark">GE</div>
+      <div>胃电刺激治疗系统 <small>GES-100 · 经皮干扰电治疗</small></div>
+    </div>
+    <div class="spacer"></div>
+    <span id="userInfo" style="display:none;font-size:13px;color:var(--sub);white-space:nowrap"></span>
+    <span id="roleBadge" class="badge st-idle">未登录</span>
+    <button class="btn btn-ghost btn-sm" id="btnLogoutTop" style="display:none">退出登录</button>
+    <button id="btnInstall" class="btn-install">⤓ 安装应用</button>
+    <span id="stBadge" class="badge st-idle">待机</span>
+    <span id="clock">--:--:--</span>
+  </header>
+
+  <!-- ============ 侧栏 ============ -->
+  <aside>
+    <button class="nav-item" data-view="patients" data-roles="doctor nurse tech">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+      患者与处方
+    </button>
+    <button class="nav-item active" data-view="treatment" data-roles="doctor nurse tech patient">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>
+      治疗
+    </button>
+    <button class="nav-item" data-view="feedback" data-roles="doctor nurse patient">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.6-9.5-9C.7 8.6 2.7 5 6.2 5c2 0 3.4 1 4.3 2.4L12 9l1.5-1.6C14.4 6 15.8 5 17.8 5c3.5 0 5.5 3.6 3.7 7-2.5 4.4-9.5 9-9.5 9z"/></svg>
+      感受反馈
+    </button>
+    <button class="nav-item" data-view="records" data-roles="doctor nurse tech patient">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>
+      记录与导出
+    </button>
+    <button class="nav-item" data-view="settings" data-roles="doctor nurse tech patient">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.5-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.5 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.5 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.5-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>
+      设置
+    </button>
+    <div class="foot">软件版本 V1.0<br>安全等级：中（B）<br>看门狗 · 联锁 · 审计 就绪</div>
+  </aside>
+
+  <!-- ============ 主区 ============ -->
+  <main>
+
+    <!-- ===== 患者与处方 ===== -->
+    <section class="view" id="view-patients">
+      <div class="role-note" id="nursePatNote" style="display:none">护士账号：处方由医生下发，仅可查看。</div>
+      <div class="pat-layout">
+        <div class="card">
+          <h3><span class="dot"></span>患者检索</h3>
+          <div class="field">
+            <input type="text" id="patSearch" placeholder="输入患者姓名（或 ID）检索">
+          </div>
+          <div id="patList"></div>
+          <button class="btn btn-primary btn-sm" id="btnNewPatient" style="margin-top:10px">＋ 新建患者</button>
+        </div>
+        <div class="card" id="patDetail">
+          <h3><span class="dot"></span>患者详情与处方</h3>
+          <div id="patDetailBody"><div class="empty">请从左侧选择一位患者</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 治疗 ===== -->
+    <section class="view active" id="view-treatment">
+      <div id="alarmBar">
+        <span class="ic">⚠</span><b id="alarmText">--</b>
+        <button class="btn btn-sm" id="btnAck">确认报警</button>
+      </div>
+
+      <div class="role-note" id="techTreatNote" style="display:none">维护账号无治疗操作权限，仅可查看设备状态。治疗操作请使用医生或护士账号登录。</div>
+
+      <div id="patBanner" class="unbound">
+        <span class="pb-info" id="patBannerInfo"><b>未选择患者</b> —— 开始治疗前必须绑定患者 ID</span>
+        <button class="btn btn-primary btn-sm" id="btnBindPat">选择患者</button>
+      </div>
+
+      <div class="treat-grid">
+        <!-- 左：主控 -->
+        <div class="card">
+          <h3><span class="dot"></span>治疗控制</h3>
+          <div class="ring-wrap">
+            <svg width="300" height="300" viewBox="0 0 300 300">
+              <circle cx="150" cy="150" r="128" fill="none" stroke="#e8eef2" stroke-width="16"/>
+              <circle id="ring" cx="150" cy="150" r="128" fill="none" stroke="#0e7490" stroke-width="16"
+                stroke-linecap="round" stroke-dasharray="804.25" stroke-dashoffset="804.25"/>
+            </svg>
+            <div class="ring-center">
+              <div id="remainText">--:--</div>
+              <div id="stateText">设备待机 · 输出 0.0 mA</div>
+            </div>
+          </div>
+
+          <div class="ctrl-row">
+            <button class="btn btn-go btn-lg" id="btnStart">开始治疗</button>
+            <button class="btn btn-warn btn-lg" id="btnPause" style="display:none">暂停</button>
+            <button class="btn btn-go btn-lg" id="btnResume" style="display:none">继续</button>
+            <button class="btn btn-danger btn-lg" id="btnStop" style="display:none">停止治疗</button>
+            <button class="btn btn-primary btn-lg" id="btnRecheck" style="display:none">重新检测电极</button>
+          </div>
+
+          <div class="intensity">
+            <div class="top">
+              <span class="val"><span id="intVal">0.0</span><small> mA 刺激强度</small></span>
+              <span class="cap" id="rxCapTag" style="display:none;color:var(--warn)">强度上限（处方）：<b id="rxCapVal">--</b> mA</span>
+              <span class="cap">医生设定上限：<b id="intCap">--</b> mA</span>
+            </div>
+            <div class="int-row">
+              <button class="ibtn" id="btnMinus">−</button>
+              <div class="ibar"><div id="intBar"></div></div>
+              <button class="ibtn" id="btnPlus">＋</button>
+            </div>
+            <div class="hint">· 每次点击微调 0.5 mA，输出经 3~5 秒软启动平滑过渡，防止突然高输出</div>
+          </div>
+        </div>
+
+        <!-- 右：状态 -->
+        <div class="right-grid">
+          <div class="card">
+            <h3><span class="dot"></span>硬件实时状态（单片机接入检测）</h3>
+            <div class="hw-line">
+              <span class="hw-led" id="hwLed"></span>
+              <b id="hwLink">检测中…</b>
+              <span class="hw-badge" id="hwState">--</span>
+              <span class="hw-sub" id="hwPort"></span>
+            </div>
+            <div class="hw-detail" id="hwDetail">正在检测本地桥接 127.0.0.1:8799/status …</div>
+          </div>
+
+          <div class="card">
+            <h3><span class="dot"></span>通道与电极接触状态（实时阻抗监测）</h3>
+            <div class="ch-row">
+              <span class="ch-name">CH1</span>
+              <span class="kv">输出 <b id="ch1Out">0.0</b> mA</span>
+              <span class="kv">阻抗 <b id="ch1Z">--</b> kΩ</span>
+              <span class="ztag ok" id="ch1Tag">正常</span>
+            </div>
+            <div class="ch-row">
+              <span class="ch-name">CH2</span>
+              <span class="kv">输出 <b id="ch2Out">0.0</b> mA</span>
+              <span class="kv">阻抗 <b id="ch2Z">--</b> kΩ</span>
+              <span class="ztag ok" id="ch2Tag">正常</span>
+            </div>
+            <div class="note">判定阈值（医生可调）：过高 &gt; <b id="zHiTxt">60</b> kΩ（脱落/干燥），过低 &lt; <b id="zLoTxt">0.8</b> kΩ（短路）。异常时毫秒级切断输出并报警。</div>
+          </div>
+
+          <div class="card">
+            <h3><span class="dot"></span>输出波形监视</h3>
+            <canvas id="waveCv"></canvas>
+            <div class="wave-legend">
+              <span><i style="background:#0e7490"></i>组织内干涉电流（示意，时间压缩显示）</span>
+              <span><i style="background:#94a3b8"></i>拍频包络 ±A</span>
+            </div>
+            <div class="chips" id="paramChips"></div>
+          </div>
+
+          <div class="card">
+            <h3><span class="dot"></span>当前处方</h3>
+            <div class="preset-line"><span>参数组</span><b id="pGroup">--</b></div>
+            <div class="preset-line"><span>治疗模式</span><b id="pMode">--</b></div>
+            <div class="preset-line"><span>单次时长 / 每日上限</span><b id="pLen">--</b></div>
+            <div class="preset-line"><span>今日已开始治疗</span><b id="pToday">0 / 2 次</b></div>
+            <div class="preset-line"><span>阻抗动态校准</span><b id="pCal">--</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 反馈 ===== -->
+    <section class="view" id="view-feedback">
+      <div class="sec"><h2>主观症状评分（VAS 0-10）</h2>
+        <div class="card" style="max-width:760px">
+          <div class="field" style="max-width:280px">
+            <label>记录时机</label>
+            <select id="vasPhase">
+              <option>治疗前</option><option>治疗后</option><option>治疗中</option><option>日常随访</option>
+            </select>
+          </div>
+          <div class="vas-row">
+            <div class="nm">恶心<small>反酸、呕吐感、上腹不适</small></div>
+            <input type="range" id="vasN" min="0" max="10" step="1" value="0">
+            <div class="sc" id="vasNv">0</div>
+          </div>
+          <div class="vas-row">
+            <div class="nm">腹胀<small>饱胀感、腹部膨隆</small></div>
+            <input type="range" id="vasB" min="0" max="10" step="1" value="0">
+            <div class="sc" id="vasBv">0</div>
+          </div>
+          <div class="vas-row" style="border-bottom:none">
+            <div class="nm">早饱<small>进食少量即饱、食欲下降</small></div>
+            <input type="range" id="vasE" min="0" max="10" step="1" value="0">
+            <div class="sc" id="vasEv">0</div>
+          </div>
+          <div class="note">评分将随时间戳保存，供医生评估疗效并调整处方参数。</div>
+          <div class="acts" style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px">
+            <button class="btn btn-primary" id="btnSaveVas">保存本次评分</button>
+          </div>
+        </div>
+      </div>
+      <div class="sec"><h2>近期评分记录</h2>
+        <div class="card" style="max-width:760px"><table id="vasTable"></table></div>
+      </div>
+    </section>
+
+    <!-- ===== 记录 ===== -->
+    <section class="view" id="view-records">
+      <div class="kpis" id="kpiRow"></div>
+      <div class="sec"><h2>使用依从性（近 7 天）</h2>
+        <div class="card">
+          <div class="bars" id="compBars"></div>
+          <div class="note" style="margin-top:8px">柱高 = 当日完成治疗次数（目标见设置-每日上限）。供医生评估患者依从性。</div>
+        </div>
+      </div>
+      <div class="sec"><h2>刺激日志</h2>
+        <div class="card">
+          <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
+            <button class="btn btn-primary btn-sm" id="btnExpCsv">导出治疗记录 CSV</button>
+            <button class="btn btn-ghost btn-sm" id="btnExpJson">导出全量备份 JSON</button>
+            <input type="text" id="logFilter" placeholder="按患者 ID / 姓名筛选" style="width:200px">
+            <span class="spacer"></span>
+          </div>
+          <table id="logTable"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 设置 ===== -->
+    <section class="view" id="view-settings">
+      <div class="sec"><h2>当前登录身份</h2>
+        <div class="card" style="max-width:760px" id="sessCard"></div>
+      </div>
+
+      <!-- 护士只读视角 -->
+      <div id="patSettings">
+        <div class="sec"><h2>处方概览（只读）</h2>
+          <div class="card" style="max-width:760px">
+            <div class="preset-line"><span>参数组</span><b id="sGroup">--</b></div>
+            <div class="preset-line"><span>治疗模式</span><b id="sMode">--</b></div>
+            <div class="preset-line"><span>单次时长 / 每日上限</span><b id="sLen">--</b></div>
+            <div class="preset-line"><span>强度上限</span><b id="sCap">--</b></div>
+            <div class="preset-line"><span>处方锁定</span><b id="sLock">--</b></div>
+            <div class="note">核心参数由医生设定并锁定。如需调整频率差、脉宽、治疗时长等，请联系医生修改；治疗参数以医生下发的处方为准。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 医生视角 -->
+      <div id="docSettings" style="display:none">
+        <div class="sec"><h2>治疗模式与波形引擎 <span class="doc-only-label">医生</span></h2>
+          <div class="card" style="max-width:860px">
+            <div class="field"><label>输出模式</label>
+              <div class="seg" id="modeSeg">
+                <button data-m="IFE">干扰电（两路 4 kHz 中频）</button>
+                <button data-m="TENS">传统 TENS（低频脉冲）</button>
+              </div>
+            </div>
+            <div class="grid2">
+              <div class="field"><label>差频 Δf（两路载波频率差）<b><span id="v-df"></span> Hz</b></label>
+                <input type="range" data-param="df" min="1" max="100" step="1">
+                <div class="note">范围 1–100 Hz（硬限幅）。CH2 载波 = 4000 Hz + Δf，固定载波 4 kHz 不可改。</div>
+              </div>
+              <div class="field"><label>两路相位差<b><span id="v-phase"></span>°</b></label>
+                <input type="range" data-param="phase" min="0" max="180" step="5">
+                <div class="note">精确控制两路输出的相位差，以维持靶组织内稳定干涉电场。</div>
+              </div>
+            </div>
+            <div id="tensFields" style="display:none">
+              <div class="grid2">
+                <div class="field"><label>TENS 脉冲频率<b><span id="v-tensFreq"></span> Hz</b></label>
+                  <input type="range" data-param="tensFreq" min="1" max="150" step="1">
+                </div>
+                <div class="field"><label>脉冲宽度<b><span id="v-pw"></span> μs</b></label>
+                  <input type="range" data-param="pw" min="50" max="1000" step="10">
+                  <div class="note">单脉冲净电荷上限校验：当前最大 <b id="chargeTxt">--</b>（监管限值 25 μC 内）。</div>
+                </div>
+              </div>
+            </div>
+            <div class="swrow">
+              <div class="t">阻抗动态校准<small>根据电极阻抗变化微调输出，维持稳定干涉场</small></div>
+              <label class="switch"><input type="checkbox" id="swCal"><i></i></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec"><h2>安全限值与联锁</h2>
+          <div class="card" style="max-width:860px">
+            <div class="grid3">
+              <div class="field"><label>最大输出电流（强度上限）<b><span id="v-maxCurrent"></span> mA</b></label>
+                <input type="range" data-param="maxCurrent" min="1" max="40" step="0.5">
+                <div class="note warn">硬限幅 40 mA，超出监管限值的输入将被拒绝。</div>
+              </div>
+              <div class="field"><label>阻抗过高阈值<b><span id="v-zHigh"></span> kΩ</b></label>
+                <input type="range" data-param="zHigh" min="30" max="200" step="5">
+              </div>
+              <div class="field"><label>阻抗过低阈值<b><span id="v-zLow"></span> kΩ</b></label>
+                <input type="range" data-param="zLow" min="0.2" max="5" step="0.1">
+              </div>
+            </div>
+            <div class="swrow">
+              <div class="t">看门狗定时器<small>监控主控循环，异常时复位并使输出归零（故障安全）</small></div>
+              <span class="tag-ok">运行中 ●</span>
+            </div>
+            <div class="swrow">
+              <div class="t">故障安全自检<small>每次上电复位后默认输出为 0，需预检通过方可输出</small></div>
+              <span class="tag-ok">已启用 ●</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec"><h2>处方化治疗设置</h2>
+          <div class="card" style="max-width:860px">
+            <div class="grid2">
+              <div class="field"><label>单次治疗时长<b><span id="v-sessionMin"></span> 分钟</b></label>
+                <input type="range" data-param="sessionMin" min="10" max="90" step="5">
+              </div>
+              <div class="field"><label>每日治疗次数上限<b><span id="v-dailyLimit"></span> 次</b></label>
+                <input type="range" data-param="dailyLimit" min="1" max="5" step="1">
+                <div class="note">达到上限后软件拒绝启动输出，防止过度使用。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec"><h2>参数组管理</h2>
+          <div class="card" style="max-width:860px">
+            <div id="groupList"></div>
+            <div style="display:flex;gap:10px;align-items:center;margin-top:14px">
+              <input type="text" id="groupName" placeholder="新参数组名称，如：餐后模式" style="width:260px">
+              <button class="btn btn-primary btn-sm" id="btnSaveGroup">将当前参数存为新组</button>
+              <span class="spacer"></span>
+              <label class="switch" title="锁定处方"><input type="checkbox" id="swLock"><i></i></label>
+              <span style="font-size:13.5px">锁定处方<small style="display:block;color:var(--sub)">锁定后参数组不可切换/删除</small></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec"><h2>演示 / 验证工具</h2>
+          <div class="card" style="max-width:860px">
+            <div class="note" style="margin-bottom:10px">用于验证联锁与报警响应的模拟功能（仅医生可见）：</div>
+            <div style="display:flex;gap:10px">
+              <button class="btn btn-sm" id="simNormal" style="border:1px solid var(--line)">恢复正常电极</button>
+              <button class="btn btn-sm" id="simOpen" style="border:1px solid var(--danger);color:var(--danger)">模拟电极脱落（阻抗过高）</button>
+              <button class="btn btn-sm" id="simShort" style="border:1px solid var(--warn);color:var(--warn)">模拟电极短路（阻抗过低）</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 审计追踪（医生 / 维护可见） -->
+      <div id="auditSettings" style="display:none">
+        <div class="sec"><h2>审计追踪</h2>
+          <div class="card" style="max-width:980px">
+            <div style="display:flex;gap:10px;margin-bottom:12px">
+              <button class="btn btn-primary btn-sm" id="btnExpAudit">导出审计追踪 CSV</button>
+              <span class="spacer"></span>
+            </div>
+            <table id="auditTable"></table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ 底栏 ============ -->
+  <footer>
+    <span><span class="led g pulse"></span>看门狗 <b>OK</b></span>
+    <span><span class="led g" id="ledInterlock"></span>安全联锁 <b id="ftInterlock">就绪</b></span>
+    <span>实际输出 <b id="ftOut">0.0 mA</b></span>
+    <span>复位后默认输出：<b>0 mA（故障安全）</b></span>
+    <span class="spacer"></span>
+    <span>软件版本 V1.0 · 本地服务 + MySQL 数据存储 · 支持桌面与移动端</span>
+  </footer>
+</div>
+
+<!-- 登录门（临床受控访问） -->
+<div id="loginGate">
+  <div class="login-card">
+    <div class="ttl">
+      <div class="mark">GE</div>
+      <div><h1>胃电刺激治疗系统 GES-100 · 临床版</h1><small>受控临床数据系统 · 操作全程审计追踪</small></div>
+    </div>
+    <div class="login-roles" id="loginRoles">
+      <div class="role-opt on" data-r="doctor"><div class="rn">医生</div><div class="rd">管理患者与处方<br>调整治疗参数</div></div>
+      <div class="role-opt" data-r="nurse"><div class="rn">护士</div><div class="rd">执行治疗操作<br>录入症状评分</div></div>
+      <div class="role-opt" data-r="tech"><div class="rn">维护工程师</div><div class="rd">设备维护<br>查看系统与审计</div></div>
+    </div>
+    <div class="field"><label>姓名 / 工号</label><input type="text" id="loginName" placeholder="请输入姓名或工号（必填）" autocomplete="off"></div>
+    <div class="field"><label>口令</label><input type="password" id="loginPwd" placeholder="请输入口令"></div>
+    <div class="note">初始登录口令：医生 1234 · 护士 2222 · 维护 3333。连续输错 3 次将锁定 30 秒。</div>
+    <div id="loginErr"></div>
+    <div class="acts" style="display:flex;justify-content:flex-end;margin-top:16px">
+      <button class="btn btn-primary btn-lg" id="btnLogin" style="width:100%">登 录</button>
+    </div>
+    <div style="text-align:center;margin-top:14px">
+      <a href="javascript:void 0" id="lnkPatientDemo" style="color:var(--primary);font-size:13px;text-decoration:none;border-bottom:1px dashed var(--primary)">患者自助演示入口（免登录，不能开始受控治疗）→</a>
+    </div>
+    <div class="login-foot">软件版本 V1.0 · 登录状态不保留，刷新后需重新登录 · 180 秒无操作自动注销</div>
+  </div>
+</div>
+
+<!-- 故障全屏警示层（须确认后方可继续操作） -->
+<div id="faultOverlay">
+  <div class="fault-box">
+    <div class="fb-ic">⚠</div>
+    <h2>安全联锁触发 · 输出已切断</h2>
+    <p id="faultText">--</p>
+    <p class="fb-sub">请立即检查电极贴附与患者状态。排除故障后必须点击「确认已处理」方可继续操作，确认动作将写入审计追踪。</p>
+    <button class="btn btn-lg" id="btnFaultAck">确认已处理</button>
+  </div>
+</div>
+
+<!-- 模态 -->
+<div id="overlay"><div class="modal" id="modalBox"></div></div>
+<div id="toasts"></div>
+
+<script>
+/* ================================================================
+   GES-100 胃电刺激治疗系统 · 软件版本 V1.0
+   模块：波形引擎 / 阻抗监测与联锁 / 会话管理 / 数据与审计 / 分级权限
+================================================================ */
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const pad = n => String(n).padStart(2, '0');
+const fmtSec = s => pad(Math.floor(s / 60)) + ':' + pad(Math.floor(s % 60));
+const ts = d => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+const todayStr = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+
+const store = {
+  load(k, def) { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? def : v; } catch (e) { return def; } },
+  save(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+};
+
+/* ---------- 监管硬限幅（软件层不可逾越） ---------- */
+const HARD = { carrier: 4000, dfMin: 1, dfMax: 100, tensFreqMax: 150, pwMin: 50, pwMax: 1000,
+  currentMax: 40, phaseMax: 180, sessionMax: 90, dailyMax: 5, chargeLimit: 25 };
+
+const PARAM_DEFS = {
+  df:         { label: '差频 Δf',        unit: 'Hz',  min: 1,  max: 100, step: 1,   int: true },
+  tensFreq:   { label: 'TENS 频率',      unit: 'Hz',  min: 1,  max: 150, step: 1,   int: true },
+  pw:         { label: '脉冲宽度',        unit: 'μs',  min: 50, max: 1000, step: 10, int: true },
+  phase:      { label: '相位差',          unit: '°',   min: 0,  max: 180, step: 5,   int: true },
+  maxCurrent: { label: '最大输出电流',    unit: 'mA',  min: 1,  max: 40,  step: 0.5, int: false },
+  sessionMin: { label: '单次治疗时长',    unit: 'min', min: 10, max: 90,  step: 5,   int: true },
+  dailyLimit: { label: '每日治疗上限',    unit: '次',  min: 1,  max: 5,   step: 1,   int: true },
+  zHigh:      { label: '阻抗过高阈值',    unit: 'kΩ',  min: 30, max: 200, step: 5,   int: true },
+  zLow:       { label: '阻抗过低阈值',    unit: 'kΩ',  min: 0.2,max: 5,   step: 0.1, int: false },
+};
+
+const DEFAULT_GROUPS = {
+  '餐前模式': { mode: 'IFE', df: 40, tensFreq: 100, pw: 250, phase: 0, maxCurrent: 15, sessionMin: 30, dailyLimit: 2, autoCal: true },
+  '夜间模式': { mode: 'IFE', df: 10, tensFreq: 80,  pw: 300, phase: 0, maxCurrent: 12, sessionMin: 60, dailyLimit: 1, autoCal: true },
+};
+let groups = store.load('ges_groups', DEFAULT_GROUPS);
+let settings = Object.assign({ activeGroup: '餐前模式', locked: false, zHigh: 60, zLow: 0.8 }, groups['餐前模式'], store.load('ges_settings', {}));
+let logs = store.load('ges_logs', []);
+let auditL = store.load('ges_audit', []);
+let vasL = store.load('ges_vas', []);
+
+/* ---------- 临床数据：患者档案与处方（存储于本地 MySQL，经后端 API 访问） ---------- */
+let patients = [];
+let rxL = [];
+
+const api = {
+  async req(method, path, body) {
+    const opt = { method, headers: {} };
+    if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    const r = await fetch(path, opt);
+    if (!r.ok) {
+      let msg = 'HTTP ' + r.status;
+      try { const j = await r.json(); if (j.error) msg = j.error; } catch (e) {}
+      throw new Error(msg);
+    }
+    if (r.status === 204) return null;
+    return r.json();
+  },
+  get(p) { return this.req('GET', p); },
+  post(p, b) { return this.req('POST', p, b); },
+  put(p, b) { return this.req('PUT', p, b); },
+  del(p) { return this.req('DELETE', p); }
+};
+
+const saveSettings = () => store.save('ges_settings', settings);
+const saveGroups = () => store.save('ges_groups', groups);
+
+/* ---------- 运行时状态 ---------- */
+const rt = {
+  state: 'idle',            // idle | rampup | running | paused | rampdown | fault
+  session: null,            // { role: 'doctor'|'nurse'|'tech', name, loginTime }，刷新不保留
+  bound: null,              // 当前绑定患者 { patientId, rxId }
+  intensity: 0, setIntensity: 6, peak: 0,
+  elapsed: 0, remain: 0,
+  z1: 10, z2: 11, sim: 'normal',
+  zSum1: 0, zSum2: 0, zN: 0,
+  events: [], currentLog: null,
+  alarm: null, alarmAck: false,
+};
+
+/* ---------- 角色与权限 ---------- */
+const ROLE_TXT = { doctor: '医生', nurse: '护士', tech: '维护', patient: '患者' };
+const actor = () => rt.session ? ROLE_TXT[rt.session.role] + '·' + rt.session.name : '系统';
+const canTreat = () => !!(rt.session && (rt.session.role === 'doctor' || rt.session.role === 'nurse'));
+
+/* ---------- toast / modal / 声音 ---------- */
+function toast(msg, type = '') {
+  const d = document.createElement('div');
+  d.className = 'toast ' + type; d.textContent = msg;
+  $('#toasts').appendChild(d);
+  setTimeout(() => { d.style.opacity = '0'; d.style.transition = '.4s'; setTimeout(() => d.remove(), 400); }, 3200);
+}
+function openModal(html) { $('#modalBox').innerHTML = html; $('#overlay').classList.add('show'); }
+function closeModal() { $('#overlay').classList.remove('show'); }
+$('#overlay').addEventListener('click', e => { if (e.target === $('#overlay')) closeModal(); });
+
+let audioCtx = null;
+function beep() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.22].forEach(off => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'square'; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.08, audioCtx.currentTime + off);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + off + 0.18);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(audioCtx.currentTime + off); o.stop(audioCtx.currentTime + off + 0.2);
+    });
+  } catch (e) {}
+}
+
+/* ---------- 审计 ---------- */
+function addAudit(actor, action, target, oldV, newV) {
+  const rec = { time: ts(new Date()), actor, action, target: target || '', old: oldV === undefined ? '' : oldV, new: newV === undefined ? '' : newV };
+  auditL.unshift(rec);
+  if (auditL.length > 500) auditL.length = 500;
+  store.save('ges_audit', auditL);
+  api.post('/api/audit', rec).catch(() => {});
+  if (rt.currentView === 'settings') renderAuditTable();
+}
+
+/* ---------- 状态渲染 ---------- */
+const STATE_TXT = { idle: '设备待机', rampup: '软启动中…', running: '治疗进行中', paused: '已暂停', rampdown: '安全停止中…', fault: '故障锁定' };
+/* ---------- 硬件联动（本地桥接 → 单片机 LED） ---------- */
+const HW_URL = 'http://127.0.0.1:8799';
+let hwLast = null;
+function hwSync(state) {
+  const cmd = (state === 'rampup' || state === 'running') ? 'on' : 'off';
+  if (cmd === hwLast) return;
+  hwLast = cmd;
+  fetch(HW_URL + '/' + cmd).catch(() => {});   // 桥接未启动时静默失败，不影响界面
+}
+
+/* ---------- 硬件状态卡（桥接 → 串口 → 单片机） ---------- */
+function hwRender(s) {
+  const led = $('#hwLed'), link = $('#hwLink'), badge = $('#hwState'), port = $('#hwPort'), det = $('#hwDetail');
+  if (!led) return;
+  if (!s) {                                   // 桥接没启动
+    led.className = 'hw-led off';
+    link.textContent = '桥接未启动';
+    badge.className = 'hw-badge off'; badge.textContent = '离线';
+    port.textContent = '';
+    det.textContent = '原因：127.0.0.1:8799 无响应 · 请双击「启动硬件联动.bat」后刷新页面';
+    return;
+  }
+  port.textContent = s.port ? ('串口 ' + s.port + ' · ' + s.baud + ' 8N1') : '未检测到串口设备';
+  if (!s.online) {                            // 桥接在，但串口没打开
+    led.className = 'hw-led wait';
+    link.textContent = '单片机未接入';
+    badge.className = 'hw-badge'; badge.textContent = '未接入';
+    det.textContent = '桥接已运行，但串口未打开：' + (s.reason || '请检查 USB 转串口线与驱动');
+    return;
+  }
+  led.className = 'hw-led on';                // 串口已打开
+  link.textContent = '硬件已接入';
+  const treating = Number(s.state) === 1;
+  badge.className = 'hw-badge' + (treating ? ' run' : ' on');
+  badge.textContent = treating ? '治疗中' : '空闲';
+  const secs = Number(s.run_seconds) || 0;
+  let d = '固件回传：' + (s.firmware ? ('正常（' + s.last_rx + '）') : '未收到（当前固件仅接收指令）');
+  if (s.firmware) d += ' · 本次运行 ' + Math.floor(secs / 60) + ' 分 ' + String(secs % 60).padStart(2, '0') +
+    ' 秒 · 输出 ' + (s.freq_a || 0) + ' Hz · 幅度 ' + (s.amp || 0) + '/255';
+  det.textContent = d;
+}
+
+function hwPoll() {
+  fetch(HW_URL + '/status', { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error('bad status')))
+    .then(hwRender)
+    .catch(() => hwRender(null));
+}
+hwPoll();
+setInterval(hwPoll, 2000);
+
+function setState(s) { rt.state = s; renderControls(); renderStatus(); hwSync(s); }
+
+function renderStatus() {
+  const b = $('#stBadge');
+  if (rt.state === 'fault') { b.textContent = '报警'; b.className = 'badge st-fault'; }
+  else if (rt.state === 'running') { b.textContent = '治疗中'; b.className = 'badge st-run'; }
+  else if (rt.state === 'paused' || rt.state === 'rampup' || rt.state === 'rampdown') { b.textContent = STATE_TXT[rt.state]; b.className = 'badge st-pause'; }
+  else { b.textContent = '待机'; b.className = 'badge st-idle'; }
+  $('#ledInterlock').className = 'led ' + (rt.state === 'fault' ? 'r' : 'g');
+  $('#ftInterlock').textContent = rt.state === 'fault' ? '已触发·输出切断' : '就绪';
+}
+
+function renderControls() {
+  const s = rt.state;
+  $('#btnStart').style.display = s === 'idle' ? '' : 'none';
+  $('#btnPause').style.display = s === 'running' ? '' : 'none';
+  $('#btnResume').style.display = s === 'paused' ? '' : 'none';
+  $('#btnStop').style.display = (s === 'running' || s === 'paused' || s === 'rampup') ? '' : 'none';
+  $('#btnRecheck').style.display = s === 'fault' ? '' : 'none';
+
+  $('#stateText').className = s === 'fault' ? 'err' : '';
+  if (s === 'idle') { $('#remainText').textContent = '--:--'; $('#stateText').textContent = '设备待机 · 输出 0.0 mA'; }
+  else if (s === 'fault') { $('#remainText').textContent = 'STOP'; $('#stateText').textContent = '输出已切断 · 请排除故障后重新检测'; }
+  else { $('#remainText').textContent = fmtSec(Math.max(0, rt.remain)); $('#stateText').textContent = STATE_TXT[s] + ' · 输出 ' + rt.intensity.toFixed(1) + ' mA'; }
+
+  const prog = (s === 'running' || s === 'paused') && rt.currentLog ? 1 - rt.remain / rt.currentLog.plannedSec : 0;
+  const C = 2 * Math.PI * 128;
+  $('#ring').style.strokeDashoffset = C * (1 - clamp(prog, 0, 1));
+  $('#ring').style.stroke = s === 'fault' ? 'var(--danger)' : (s === 'paused' ? 'var(--warn)' : 'var(--primary)');
+
+  const ct = canTreat();
+  $('#btnStart').disabled = false;   // 保持可点击，越权时由处理器给出明确引导
+  $('#btnMinus').disabled = $('#btnPlus').disabled = (s === 'fault' || !ct);
+  renderIntensity(); renderAlarm();
+}
+
+/* 有效强度上限：已绑定处方时取处方上限与设备上限的较小值 */
+function effCap() {
+  if (rt.bound && rt.bound.rxId) {
+    const r = rxL.find(x => x.id === rt.bound.rxId && x.active);
+    if (r) return Math.min(r.ceiling, settings.maxCurrent);
+  }
+  return settings.maxCurrent;
+}
+
+function renderIntensity() {
+  const cap = effCap();
+  $('#intVal').textContent = rt.setIntensity.toFixed(1);
+  $('#intCap').textContent = settings.maxCurrent.toFixed(1);
+  $('#intBar').style.width = clamp(rt.setIntensity / cap * 100, 0, 100) + '%';
+  const boundRx = rt.bound && rt.bound.rxId ? rxL.find(x => x.id === rt.bound.rxId && x.active) : null;
+  $('#rxCapTag').style.display = boundRx ? '' : 'none';
+  if (boundRx) $('#rxCapVal').textContent = boundRx.ceiling.toFixed(1);
+}
+
+function renderAlarm() {
+  const bar = $('#alarmBar');
+  if (rt.alarm) {
+    bar.classList.add('show');
+    bar.classList.toggle('acked', rt.alarmAck);
+    $('#alarmText').textContent = (rt.alarmAck ? '[已确认·待排除] ' : '') + rt.alarm;
+    $('#btnAck').style.display = rt.alarmAck ? 'none' : '';
+  } else bar.classList.remove('show');
+  renderFaultOverlay();
+}
+
+/* 报警强制响应：故障状态下未确认时弹出全屏红色警示层 */
+function renderFaultOverlay() {
+  const ov = $('#faultOverlay');
+  if (rt.state === 'fault' && rt.alarm && !rt.alarmAck) {
+    $('#faultText').textContent = rt.alarm;
+    ov.classList.add('show');
+  } else ov.classList.remove('show');
+}
+$('#btnFaultAck').addEventListener('click', () => {
+  if (rt.alarm && !rt.alarmAck) {
+    rt.alarmAck = true;
+    addAudit(actor(), '报警确认', '安全联锁', rt.alarm, '已确认并现场处理');
+  }
+  renderAlarm();
+  toast('报警已确认，请排除故障后点击「重新检测电极」', 'ok');
+});
+
+function updateOutput() {
+  rt.peak = Math.max(rt.peak, rt.intensity);
+  const v = rt.intensity.toFixed(1);
+  $('#ch1Out').textContent = v; $('#ch2Out').textContent = v; $('#ftOut').textContent = v + ' mA';
+}
+
+function zTag(el, z) {
+  const hi = z > settings.zHigh, lo = z < settings.zLow;
+  el.className = 'ztag ' + (hi ? 'hi' : lo ? 'lo' : 'ok');
+  el.textContent = hi ? '过高·疑脱落' : lo ? '过低·疑短路' : '正常';
+}
+function renderChannels() {
+  $('#ch1Z').textContent = rt.z1.toFixed(1); $('#ch2Z').textContent = rt.z2.toFixed(1);
+  zTag($('#ch1Tag'), rt.z1); zTag($('#ch2Tag'), rt.z2);
+  $('#zHiTxt').textContent = settings.zHigh; $('#zLoTxt').textContent = settings.zLow;
+}
+const zBad = z => z > settings.zHigh || z < settings.zLow;
+
+/* ---------- 处方信息 ---------- */
+const MODE_TXT = { IFE: '干扰电（4kHz 中频）', TENS: '传统 TENS' };
+function renderPreset() {
+  const g = settings.activeGroup;
+  $('#pGroup').textContent = g + (settings.locked ? '（已锁定）' : '');
+  $('#pMode').textContent = MODE_TXT[settings.mode] + ' · Δf ' + settings.df + ' Hz' + (settings.mode === 'TENS' ? ' · ' + settings.pw + ' μs' : '');
+  $('#pLen').textContent = settings.sessionMin + ' min / ' + settings.dailyLimit + ' 次';
+  $('#pToday').textContent = logs.filter(L => L.date === todayStr()).length + ' / ' + settings.dailyLimit + ' 次';
+  $('#pCal').textContent = settings.autoCal ? '开启（补偿 ' + calComp() + '%）' : '关闭';
+  $('#sGroup').textContent = settings.activeGroup + (settings.locked ? '（已锁定）' : '');
+  $('#sMode').textContent = MODE_TXT[settings.mode] + ' · Δf ' + settings.df + ' Hz · 相位差 ' + settings.phase + '°';
+  $('#sLen').textContent = settings.sessionMin + ' min / ' + settings.dailyLimit + ' 次';
+  $('#sCap').textContent = settings.maxCurrent + ' mA';
+  $('#sLock').textContent = settings.locked ? '已锁定' : '未锁定';
+  $('#paramChips').innerHTML =
+    '<span class="chip">模式 <b>' + MODE_TXT[settings.mode] + '</b></span>' +
+    '<span class="chip">载波 <b>2 × ' + HARD.carrier + ' Hz</b></span>' +
+    '<span class="chip">差频 <b>Δf = ' + settings.df + ' Hz</b></span>' +
+    '<span class="chip">相位差 <b>' + settings.phase + '°</b></span>' +
+    (settings.mode === 'TENS' ? '<span class="chip">脉宽 <b>' + settings.pw + ' μs</b></span><span class="chip">频率 <b>' + settings.tensFreq + ' Hz</b></span>' : '') +
+    '<span class="chip">强度上限 <b>' + settings.maxCurrent + ' mA</b></span>';
+}
+function calComp() { return (clamp(((rt.z1 + rt.z2) / 2 - 10) / 10 * 3, -8, 8)).toFixed(1); }
+
+/* ---------- 阻抗模拟与安全联锁 ---------- */
+function simZ() {
+  const j = (a, b) => a + Math.random() * (b - a);
+  let t1, t2;
+  if (rt.sim === 'open') { t1 = j(75, 150); t2 = j(75, 150); }
+  else if (rt.sim === 'short') { t1 = j(0.05, 0.3); t2 = j(0.05, 0.3); }
+  else { t1 = j(7, 13); t2 = j(7.5, 13.5); }
+  rt.z1 = +(rt.z1 * 0.55 + t1 * 0.45).toFixed(2);
+  rt.z2 = +(rt.z2 * 0.55 + t2 * 0.45).toFixed(2);
+  renderChannels();
+  if (rt.state === 'running' || rt.state === 'rampup') {
+    rt.zSum1 += rt.z1; rt.zSum2 += rt.z2; rt.zN++;
+    if (zBad(rt.z1) || zBad(rt.z2)) tripFault();
+  }
+}
+setInterval(simZ, 900);
+
+function tripFault() {
+  const hi = rt.z1 > settings.zHigh || rt.z2 > settings.zHigh;
+  const reason = hi ? '电极接触阻抗过高（可能脱落或皮肤干燥）' : '电极阻抗过低（疑似短路）';
+  rt.intensity = 0; updateOutput();
+  rt.alarm = '安全联锁触发：' + reason + '，输出已在毫秒级切断'; rt.alarmAck = false;
+  addEvent('联锁触发：' + reason + ' → 输出切断');
+  addAudit('系统', '安全联锁触发', '输出通道', '正常输出', '切断（' + reason + '）');
+  finalizeLog('中断');
+  setState('fault');
+  beep();
+  toast('安全联锁触发，输出已切断！', 'err');
+}
+
+$('#btnAck').addEventListener('click', () => {
+  rt.alarmAck = true;
+  addAudit(actor(), '报警确认', '安全联锁', rt.alarm || '', '已确认并现场处理');
+  renderAlarm();
+});
+
+$('#btnRecheck').addEventListener('click', function () {
+  if (rt.alarm && !rt.alarmAck) { toast('请先点击「确认已处理」响应报警', 'warn'); return; }
+  this.disabled = true; this.textContent = '检测中…';
+  setTimeout(() => {
+    this.disabled = false; this.textContent = '重新检测电极';
+    if (zBad(rt.z1) || zBad(rt.z2)) toast('检测未通过：电极阻抗仍异常，请重新贴合电极或湿润皮肤后重试', 'warn');
+    else { rt.alarm = null; rt.alarmAck = false; renderAlarm(); setState('idle'); toast('电极检测通过，可重新开始治疗', 'ok'); }
+  }, 1600);
+});
+
+/* ---------- 软启动 / 软停止 ---------- */
+function startRamp(up, done) {
+  const target = up ? rt.setIntensity : 0;
+  const from = rt.intensity, steps = Math.max(1, Math.round(Math.abs(target - from) / 0.5)) || 1;
+  let i = 0;
+  clearInterval(rt.rampTimer);
+  rt.rampTimer = setInterval(() => {
+    i++;
+    rt.intensity = +(from + (target - from) * i / steps).toFixed(2);
+    if (!up && rt.intensity < 0.05) rt.intensity = 0;
+    updateOutput();
+    if (i >= steps) { clearInterval(rt.rampTimer); rt.rampTimer = null; rt.intensity = +target.toFixed(2); updateOutput(); done && done(); }
+  }, 400);
+}
+
+/* ---------- 会话生命周期 ---------- */
+function addEvent(t) { rt.events.push(pad(new Date().getHours()) + ':' + pad(new Date().getMinutes()) + ' ' + t); }
+
+function startSession() {
+  const todayCount = logs.filter(L => L.date === todayStr()).length;
+  if (todayCount >= settings.dailyLimit) {
+    toast('已达每日治疗上限（' + settings.dailyLimit + ' 次）。如需调整，请联系医生。', 'warn');
+    addAudit('系统', '拒绝启动', '治疗次数限制', '', '今日已 ' + todayCount + ' 次');
+    return;
+  }
+  rt.currentLog = {
+    id: Date.now(), date: todayStr(), start: ts(new Date()),
+    plannedSec: settings.sessionMin * 60,
+    params: { mode: settings.mode, df: settings.df, tensFreq: settings.tensFreq, pw: settings.pw, phase: settings.phase, group: settings.activeGroup },
+    patientId: rt.bound ? rt.bound.patientId : '',
+    patientName: rt.bound ? (patients.find(p => p.id === rt.bound.patientId) || {}).name || '' : '',
+    rxId: rt.bound ? rt.bound.rxId || '' : '',
+    operatorRole: rt.session ? ROLE_TXT[rt.session.role] : '',
+    operatorName: rt.session ? rt.session.name : '',
+    status: '治疗中'
+  };
+  rt.elapsed = 0; rt.remain = settings.sessionMin * 60;
+  rt.events = ['开始治疗（' + settings.activeGroup + '）']; rt.peak = 0; rt.zSum1 = rt.zSum2 = 0; rt.zN = 0;
+  addAudit(actor(), '开始治疗', '患者 ' + rt.currentLog.patientId, '', settings.activeGroup + ' · 计划 ' + settings.sessionMin + ' min');
+  setState('rampup');
+  startRamp(true, () => { if (rt.state === 'rampup') setState('running'); });
+  toast('软启动完成前请保持静止，如有不适请立即暂停或停止', 'ok');
+}
+
+function pauseSession() { setState('paused'); addEvent('暂停'); addAudit(actor(), '暂停治疗', '会话', '运行', '暂停'); }
+function resumeSession() { setState('running'); addEvent('恢复'); addAudit(actor(), '恢复治疗', '会话', '暂停', '运行'); }
+
+function stopSession() {
+  if (rt.state === 'rampdown' || rt.state === 'idle' || rt.state === 'fault') return;
+  setState('rampdown');
+  const pid = rt.currentLog ? rt.currentLog.patientId : '';
+  startRamp(false, () => {
+    addEvent('手动停止（软停止完成）');
+    finalizeLog('中断');
+    addAudit(actor(), '治疗结束', '患者 ' + (pid || '--'), '', '手动停止（中断）· 实际 ' + Math.round(rt.elapsed / 60) + ' min');
+    toast('治疗已安全停止，输出归零', 'warn');
+    setState('idle');
+  });
+}
+
+function completeSession() {
+  setState('rampdown');
+  startRamp(false, () => {
+    addEvent('达到处方时长，治疗完成');
+    finalizeLog('完成');
+    setState('idle');
+    const L = logs[0];
+    addAudit(actor(), '治疗结束', '患者 ' + (L.patientId || '--'), '', '完成 · 实际 ' + Math.round(L.actualSec / 60) + ' min · 峰值 ' + L.intensityPeak.toFixed(1) + ' mA');
+    openModal('<h2>✅ 本次治疗已完成</h2>' +
+      '<div class="preset-line"><span>实际治疗时长</span><b>' + Math.round(L.actualSec / 60) + ' 分钟</b></div>' +
+      '<div class="preset-line"><span>峰值强度</span><b>' + L.intensityPeak.toFixed(1) + ' mA</b></div>' +
+      '<div class="preset-line"><span>平均接触阻抗</span><b>CH1 ' + L.zAvg1 + ' / CH2 ' + L.zAvg2 + ' kΩ</b></div>' +
+      '<div class="note" style="margin-top:10px">建议记录治疗后的症状评分（恶心 / 腹胀 / 早饱），供医生评估疗效。</div>' +
+      '<div class="acts"><button class="btn btn-ghost" onclick="closeModal()">稍后再说</button>' +
+      '<button class="btn btn-primary" onclick="closeModal();switchView(\'feedback\')">记录治疗后感受</button></div>');
+    toast('治疗结束提醒：本次处方治疗已完成', 'ok');
+  });
+}
+
+function finalizeLog(status) {
+  if (!rt.currentLog) return;
+  const L = rt.currentLog;
+  L.status = status; L.end = ts(new Date()); L.actualSec = rt.elapsed;
+  L.intensityPeak = +rt.peak.toFixed(1);
+  L.zAvg1 = rt.zN ? +(rt.zSum1 / rt.zN).toFixed(1) : +rt.z1.toFixed(1);
+  L.zAvg2 = rt.zN ? +(rt.zSum2 / rt.zN).toFixed(1) : +rt.z2.toFixed(1);
+  L.events = rt.events.slice();
+  logs.unshift(L); if (logs.length > 300) logs.length = 300;
+  store.save('ges_logs', logs);
+  api.post('/api/treatments', L).catch(err => toast('治疗记录写入数据库失败：' + err.message, 'err'));
+  rt.currentLog = null;
+}
+
+/* ---------- 强度微调（处方上限钳制） ---------- */
+function adjIntensity(d) {
+  if (rt.state === 'fault') { toast('故障状态下不可调节强度', 'warn'); return; }
+  const cap = effCap();
+  const req = +(rt.setIntensity + d).toFixed(1);
+  if (d > 0 && req > cap) {
+    if (rt.bound && rt.bound.rxId && cap < settings.maxCurrent) {
+      toast('已达处方强度上限 ' + cap + ' mA' + (rt.session && rt.session.role === 'doctor' ? '，如需提高需修改处方' : ''), 'warn');
+      addAudit(actor(), '强度调节越限尝试', '刺激强度', rt.setIntensity.toFixed(1) + ' mA', '请求 ' + req.toFixed(1) + ' mA（处方上限 ' + cap + ' mA）');
+    } else {
+      toast('已达医生设定的强度上限 ' + settings.maxCurrent + ' mA', 'warn');
+    }
+    return;
+  }
+  const v = clamp(req, 0, cap);
+  if (v === rt.setIntensity) { toast('强度已为最低值 0', 'warn'); return; }
+  rt.setIntensity = v;
+  addEvent('强度调整 → ' + v.toFixed(1) + ' mA');
+  if (rt.state === 'running') startRamp(true, () => {});   // 平滑过渡到新目标
+  renderIntensity();
+}
+$('#btnMinus').addEventListener('click', () => adjIntensity(-0.5));
+$('#btnPlus').addEventListener('click', () => adjIntensity(0.5));
+
+/* ---------- 电极贴放引导 + 预检（治疗启动流程） ---------- */
+function guideModal(title, body) {
+  openModal('<h2>' + title + '</h2>' +
+    '<div class="note" style="line-height:2;font-size:13.5px;color:#334155">' + body + '</div>' +
+    '<div class="acts"><button class="btn btn-primary" onclick="closeModal()">知道了</button></div>');
+}
+$('#btnStart').addEventListener('click', () => {
+  if (!rt.session) {
+    addAudit('系统', '流程拦截', '开始治疗', '', '未登录，已拦截');
+    guideModal('请先登录', '系统处于未登录状态。受控治疗必须由<b>医生或护士</b>登录后操作。');
+    return;
+  }
+  if (rt.session.role === 'patient') {
+    addAudit(actor(), '流程拦截', '开始治疗', '', '患者自助演示模式无治疗权限，已拦截');
+    guideModal('受控模式需医护人员登录', '患者自助演示模式仅用于浏览界面与录入症状评分。<br>开始受控治疗需由<b>医生或护士</b>登录，并完成：绑定患者 → 核验有效处方 → 电极预检。');
+    return;
+  }
+  if (!canTreat()) {
+    addAudit(actor(), '流程拦截', '开始治疗', '', '维护账号无治疗操作权限，已拦截');
+    guideModal('无治疗操作权限', '维护工程师账号仅用于设备维护与状态查看。<br>治疗操作请使用<b>医生或护士</b>账号登录。');
+    return;
+  }
+  if (!rt.bound) {
+    addAudit(actor(), '流程拦截', '开始治疗', '', '未绑定患者，已拦截');
+    guideModal('未绑定患者', '开始治疗前必须先绑定患者 ID。<br>请点击治疗页顶部「选择患者」，输入就诊卡号 / 住院号检索，或使用「扫码模拟」。');
+    return;
+  }
+  const boundRx = activeRxOf(rt.bound.patientId);
+  if (!boundRx) {
+    addAudit(actor(), '流程拦截', '开始治疗', '患者 ' + rt.bound.patientId, '无有效处方，已拦截');
+    guideModal('该患者无有效处方', '患者 <b>' + rt.bound.patientId + '</b> 暂无医生下发的有效处方，不能开始治疗。<br>请联系医生在「患者与处方」页下发处方后再试。');
+    return;
+  }
+  rt.bound.rxId = boundRx.id;   // 同步该患者最新有效处方
+  renderIntensity();
+  openModal(
+    '<h2>第 1 步 · 电极贴放位置引导</h2>' +
+    '<div class="guide-flex" style="display:flex;gap:20px;align-items:flex-start">' +
+    '<svg width="230" height="270" viewBox="0 0 300 340" style="flex:none;background:#f8fafc;border:1px solid var(--line);border-radius:12px">' +
+    '<path d="M85 40 Q150 18 215 40 L228 60 Q252 78 250 120 L238 300 Q236 318 218 318 L82 318 Q64 318 62 300 L50 120 Q48 78 72 60 Z" fill="#fde8dd" stroke="#e8b99a" stroke-width="2"/>' +
+    '<path d="M120 34 Q150 62 180 34" fill="none" stroke="#d9a184" stroke-width="2"/>' +
+    '<path d="M138 92 L150 104 L162 92" fill="none" stroke="#b0763f" stroke-width="3"/>' +
+    '<text x="150" y="84" font-size="11" fill="#92400e" text-anchor="middle">剑突</text>' +
+    '<circle cx="150" cy="205" r="6" fill="none" stroke="#b0763f" stroke-width="2"/>' +
+    '<text x="150" y="228" font-size="11" fill="#92400e" text-anchor="middle">脐</text>' +
+    '<rect x="132" y="112" width="36" height="20" rx="6" fill="#0e7490"/>' +
+    '<rect x="76" y="138" width="36" height="20" rx="6" fill="#0e7490"/>' +
+    '<rect x="188" y="140" width="36" height="20" rx="6" fill="#14b8a6"/>' +
+    '<rect x="132" y="238" width="36" height="20" rx="6" fill="#14b8a6"/>' +
+    '<line x1="150" y1="122" x2="94" y2="148" stroke="#0e7490" stroke-width="2.5" stroke-dasharray="5 4"/>' +
+    '<line x1="206" y1="150" x2="150" y2="248" stroke="#14b8a6" stroke-width="2.5" stroke-dasharray="5 4"/>' +
+    '<text x="150" y="108" font-size="10" fill="#fff" text-anchor="middle" font-weight="bold">CH1-A</text>' +
+    '<text x="94" y="152" font-size="10" fill="#fff" text-anchor="middle" font-weight="bold">CH1-B</text>' +
+    '<text x="206" y="154" font-size="10" fill="#fff" text-anchor="middle" font-weight="bold">CH2-A</text>' +
+    '<text x="150" y="252" font-size="10" fill="#fff" text-anchor="middle" font-weight="bold">CH2-B</text>' +
+    '</svg>' +
+    '<div style="font-size:13.5px;line-height:1.9;color:#334155">' +
+    '<b>CH1（深青）</b>：剑突下 2~3 cm → 左上腹胃体投影区<br>' +
+    '<b>CH2（青绿）</b>：右上腹胃窦投影区 → 脐上 3 cm<br>' +
+    '· 同通道两电极间距 10–15 cm，避开骨突与疤痕<br>' +
+    '· 贴前清洁皮肤，电极凝胶面完全贴合、无翘边<br>' +
+    '· 贴放过程中设备保持输出 0 mA（故障安全）' +
+    '</div></div>' +
+    '<label class="ck-row"><input type="checkbox" id="ckPlaced">' +
+    '<span>我已按图示完成电极贴放，电极与皮肤贴合牢固，粘贴处无破损。我理解治疗中感到刺痛、灼热或不适时应立即暂停/停止治疗。</span></label>' +
+    '<div class="acts"><button class="btn btn-ghost" onclick="closeModal()">取消</button>' +
+    '<button class="btn btn-primary" id="btnPrecheck" disabled>开始预检（2 秒）</button></div>' +
+    '<div class="note" id="precheckMsg">预检将测量两对电极的接触阻抗，通过后方可软启动输出。</div>'
+  );
+  $('#ckPlaced').addEventListener('change', function () { $('#btnPrecheck').disabled = !this.checked; });
+  $('#btnPrecheck').addEventListener('click', function () {
+    this.disabled = true; this.textContent = '正在检测阻抗…';
+    $('#precheckMsg').innerHTML = '检测中，请勿移动身体…';
+    setTimeout(() => {
+      const bad = [];
+      if (zBad(rt.z1)) bad.push('CH1（' + rt.z1.toFixed(1) + ' kΩ）');
+      if (zBad(rt.z2)) bad.push('CH2（' + rt.z2.toFixed(1) + ' kΩ）');
+      if (bad.length) {
+        this.disabled = false; this.textContent = '重新预检';
+        $('#precheckMsg').innerHTML = '<span style="color:var(--danger);font-weight:700">预检未通过：</span>' + bad.join('、') + ' 接触阻抗异常。请重新贴合电极或湿润皮肤后重试。';
+      } else {
+        closeModal();
+        toast('预检通过（CH1 ' + rt.z1.toFixed(1) + ' / CH2 ' + rt.z2.toFixed(1) + ' kΩ），开始软启动', 'ok');
+        startSession();
+      }
+    }, 2000);
+  });
+});
+$('#btnPause').addEventListener('click', pauseSession);
+$('#btnResume').addEventListener('click', resumeSession);
+$('#btnStop').addEventListener('click', stopSession);
+
+/* ---------- 主循环（秒级） ---------- */
+setInterval(() => {
+  $('#clock').textContent = ts(new Date()).slice(11);
+  if (rt.state === 'running') {
+    rt.elapsed++; rt.remain--;
+    if (rt.remain <= 0) completeSession(); else renderControls();
+  }
+}, 1000);
+
+/* ---------- 波形引擎（Canvas） ---------- */
+const cv = $('#waveCv'), ctx = cv.getContext('2d');
+function drawWave(tms) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(148,163,184,.18)'; ctx.lineWidth = 1;
+  for (let x = 0; x < w; x += 36) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+
+  const s = rt.state;
+  let f;
+  if (s === 'running' || s === 'paused' || s === 'rampup' || s === 'rampdown')
+    f = clamp(rt.intensity / settings.maxCurrent, 0, 1);
+  else if (s === 'fault') f = 0;
+  else f = 0.3; // 待机预览
+  const A = (h / 2 - 14) * (s === 'running' || s === 'rampup' || s === 'rampdown' ? Math.max(f, 0.06) : s === 'paused' ? Math.max(f, 0.06) : f);
+  const t = tms / 1000, mid = h / 2;
+
+  if (settings.mode === 'IFE') {
+    const k = 2 * Math.PI * 14 / w, wBar = 2 * Math.PI * 1.1, dw = 2 * Math.PI * (settings.df / 18), ph = settings.phase * Math.PI / 180;
+    // 拍频包络（虚线）
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 2) {
+      const env = Math.abs(Math.cos((dw * t - ph) / 2)) * A;
+      ctx.lineTo(x, mid - env);
+    }
+    ctx.moveTo(0, mid);
+    for (let x = 0; x <= w; x += 2) {
+      const env = Math.abs(Math.cos((dw * t - ph) / 2)) * A;
+      ctx.lineTo(x, mid + env);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    // 组织内干涉电流（两路叠加）
+    ctx.strokeStyle = '#0e7490'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 1.5) {
+      const y1 = Math.sin(k * x - wBar * t);
+      const y2 = Math.sin(k * x - (wBar + dw) * t + ph);
+      const y = (y1 + y2) / 2 * A;
+      ctx.lineTo(x, mid - y);
+    }
+    ctx.stroke();
+  } else {
+    // TENS 双相脉冲串（时间压缩显示）
+    const fV = Math.max(0.4, settings.tensFreq / 40), T = 1 / fV;
+    const frac = clamp(0.05 + (settings.pw - HARD.pwMin) / (HARD.pwMax - HARD.pwMin) * 0.35, 0.03, 0.4);
+    ctx.strokeStyle = '#0e7490'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 1) {
+      const tt = (x / w * 3 * T + t * fV * T) % T;
+      const p = tt / T;
+      const y = p < frac ? A * 0.8 : (p < frac * 2 ? -A * 0.8 : 0);
+      ctx.lineTo(x, mid - y);
+    }
+    ctx.stroke();
+  }
+}
+(function loop(t) { drawWave(t); requestAnimationFrame(loop); })(0);
+window.addEventListener('resize', () => drawWave(0));
+
+/* ---------- 视图切换 ---------- */
+rt.currentView = 'treatment';
+function switchView(name) {
+  const nb = $('.nav-item[data-view="' + name + '"]');
+  if (rt.session && nb && nb.dataset.roles && nb.dataset.roles.split(' ').indexOf(rt.session.role) < 0) {
+    toast('当前角色（' + ROLE_TXT[rt.session.role] + '）无权访问该页面', 'warn');
+    addAudit(actor(), '越权访问尝试', '页面 ' + name, '', '已拦截');
+    return;
+  }
+  rt.currentView = name;
+  $$('.view').forEach(v => v.classList.remove('active'));
+  $('#view-' + name).classList.add('active');
+  $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  if (name === 'records') renderRecords();
+  if (name === 'feedback') renderVas();
+  if (name === 'settings') renderSettings();
+  if (name === 'patients') renderPatients();
+}
+$$('.nav-item').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+
+/* ---------- VAS 反馈 ---------- */
+[['vasN', 'vasNv'], ['vasB', 'vasBv'], ['vasE', 'vasEv']].forEach(([a, b]) => {
+  $('#' + a).addEventListener('input', function () { $('#' + b).textContent = this.value; });
+});
+$('#btnSaveVas').addEventListener('click', () => {
+  vasL.unshift({ time: ts(new Date()), phase: $('#vasPhase').value, nausea: +$('#vasN').value, bloating: +$('#vasB').value, early: +$('#vasE').value });
+  if (vasL.length > 200) vasL.length = 200;
+  store.save('ges_vas', vasL);
+  addAudit(actor(), '保存症状评分', 'VAS', '', '恶心' + $('#vasN').value + '/腹胀' + $('#vasB').value + '/早饱' + $('#vasE').value + '（' + $('#vasPhase').value + '）');
+  toast('评分已保存，可在记录页导出', 'ok');
+  renderVas();
+});
+function renderVas() {
+  const tb = $('#vasTable');
+  if (!vasL.length) { tb.innerHTML = '<tr><td class="empty">暂无评分记录</td></tr>'; return; }
+  tb.innerHTML = '<tr><th>时间</th><th>时机</th><th>恶心</th><th>腹胀</th><th>早饱</th></tr>' +
+    vasL.slice(0, 12).map(v =>
+      '<tr><td>' + v.time + '</td><td>' + v.phase + '</td><td>' + v.nausea + '</td><td>' + v.bloating + '</td><td>' + v.early + '</td></tr>').join('');
+}
+
+/* ---------- 记录 / 依从性 / 导出 ---------- */
+function renderRecords() {
+  const done = logs.filter(L => L.status === '完成');
+  const inter = logs.filter(L => L.status === '中断');
+  const totalMin = Math.round(logs.reduce((a, L) => a + (L.actualSec || 0), 0) / 60);
+  $('#kpiRow').innerHTML =
+    '<div class="kpi"><div class="n">' + logs.length + '</div><div class="t">累计治疗次数</div></div>' +
+    '<div class="kpi"><div class="n">' + done.length + '<small> / ' + logs.length + '</small></div><div class="t">按处方完成</div></div>' +
+    '<div class="kpi"><div class="n">' + totalMin + '<small> min</small></div><div class="t">累计治疗时长</div></div>' +
+    '<div class="kpi"><div class="n">' + inter.length + '</div><div class="t">中断次数</div></div>';
+
+  // 近7天柱状图
+  let bars = '';
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = todayStr(d);
+    const n = logs.filter(L => L.date === key && L.status === '完成').length;
+    const hgt = clamp(n / settings.dailyLimit * 100, 2, 100);
+    bars += '<div class="bar-col"><span class="num">' + n + '/' + settings.dailyLimit + '</span>' +
+      '<div class="bar" style="height:' + hgt + '%"></div><span class="lbl">' + (d.getMonth() + 1) + '/' + d.getDate() + '</span></div>';
+  }
+  $('#compBars').innerHTML = bars;
+
+  const tb = $('#logTable');
+  const f = ($('#logFilter').value || '').trim().toLowerCase();
+  const shown = logs.filter(L => !f ||
+    (L.patientId || '').toLowerCase().indexOf(f) >= 0 ||
+    (L.patientName || '').toLowerCase().indexOf(f) >= 0);
+  tb.classList.toggle('is-empty', !shown.length);
+  if (!shown.length) { tb.innerHTML = '<tr><td class="empty">' + (logs.length ? '无匹配该患者的记录' : '暂无治疗记录 · 完成一次治疗后将自动生成刺激日志') + '</td></tr>'; return; }
+  tb.innerHTML = '<tr><th>开始时间</th><th>患者</th><th>状态</th><th>计划/实际</th><th>参数</th><th>峰值强度</th><th>平均阻抗 (kΩ)</th><th>操作者</th><th>事件</th></tr>' +
+    shown.slice(0, 20).map(L =>
+      '<tr><td>' + L.start + '</td>' +
+      '<td>' + (L.patientId ? L.patientId + ' ' + (L.patientName || '') : '—') + '</td>' +
+      '<td class="' + (L.status === '完成' ? 'tag-ok' : 'tag-bad') + '">' + L.status + '</td>' +
+      '<td>' + Math.round(L.plannedSec / 60) + ' min / ' + Math.round((L.actualSec || 0) / 60) + ' min</td>' +
+      '<td>' + (L.params.group || '') + ' · ' + MODE_TXT[L.params.mode].slice(0, 3) + ' · Δf ' + L.params.df + ' Hz</td>' +
+      '<td>' + (L.intensityPeak || 0) + ' mA</td>' +
+      '<td>' + L.zAvg1 + ' / ' + L.zAvg2 + '</td>' +
+      '<td>' + ((L.operatorRole || '') + (L.operatorName ? '·' + L.operatorName : '') || '—') + '</td>' +
+      '<td title="' + (L.events || []).join('；') + '">' + (L.events ? L.events.length : 0) + ' 条</td></tr>').join('');
+}
+$('#logFilter').addEventListener('input', renderRecords);
+
+function download(name, content, mime) {
+  const b = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = name; a.click();
+  URL.revokeObjectURL(a.href);
+}
+const csvCell = v => '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"';
+$('#btnExpCsv').addEventListener('click', () => {
+  if (!logs.length) { toast('暂无记录可导出', 'warn'); return; }
+  let s = '\ufeff序号,日期,患者ID,患者姓名,开始时间,结束时间,状态,计划时长(min),实际时长(min),参数组/处方,模式,差频(Hz),脉宽(μs),相位差(°),峰值强度(mA),CH1平均阻抗(kΩ),CH2平均阻抗(kΩ),操作者角色,操作者姓名,事件\n';
+  logs.forEach((L, i) => {
+    s += [i + 1, L.date, L.patientId || '', L.patientName || '', L.start, L.end, L.status, Math.round(L.plannedSec / 60), Math.round((L.actualSec || 0) / 60),
+      L.params.group, L.params.mode, L.params.df, L.params.pw, L.params.phase, L.intensityPeak, L.zAvg1, L.zAvg2,
+      L.operatorRole || '', L.operatorName || '',
+      (L.events || []).join('；')].map(csvCell).join(',') + '\n';
+  });
+  download('GES治疗记录_' + todayStr() + '.csv', s, 'text/csv');
+  addAudit(actor(), '数据导出', '治疗记录 CSV', '', logs.length + ' 条');
+});
+$('#btnExpJson').addEventListener('click', () => {
+  download('GES全量备份_' + todayStr() + '.json',
+    JSON.stringify({ exportedAt: ts(new Date()), settings, groups, logs, audit: auditL, vas: vasL, patients, rx: rxL }, null, 2), 'application/json');
+  toast('已导出全量备份（参数、日志、审计、评分、患者与处方）', 'ok');
+});
+$('#btnExpAudit').addEventListener('click', () => {
+  let s = '\ufeff时间,操作者,操作,对象,变更前,变更后\n';
+  auditL.forEach(a => { s += [a.time, a.actor, a.action, a.target, a.old, a.new].map(csvCell).join(',') + '\n'; });
+  download('GES审计追踪_' + todayStr() + '.csv', s, 'text/csv');
+});
+
+/* ---------- 设置（分级权限） ---------- */
+function renderSettings() {
+  const role = rt.session ? rt.session.role : null;
+  const doc = role === 'doctor';
+  $('#patSettings').style.display = (role === 'nurse' || role === 'patient') ? '' : 'none';
+  $('#docSettings').style.display = doc ? '' : 'none';
+  $('#auditSettings').style.display = (doc || role === 'tech') ? '' : 'none';
+
+  // 当前登录身份卡
+  const sc = $('#sessCard');
+  if (rt.session) {
+    sc.innerHTML =
+      '<div class="preset-line"><span>角色</span><b>' + ROLE_TXT[role] + '</b></div>' +
+      '<div class="preset-line"><span>姓名</span><b>' + rt.session.name + '</b></div>' +
+      '<div class="preset-line"><span>登录时间</span><b>' + rt.session.loginTime + '</b></div>' +
+      '<div class="note" style="margin-top:8px">180 秒无操作将自动注销；刷新页面需重新登录。所有操作均写入审计追踪。</div>' +
+      '<div style="margin-top:14px;text-align:right"><button class="btn btn-danger btn-sm" id="btnLogout">退出登录</button></div>';
+    $('#btnLogout').addEventListener('click', () => doLogout(false));
+  } else {
+    sc.innerHTML = '<div class="empty">未登录</div>';
+  }
+
+  if (!doc) { renderPreset(); if (role === 'tech') renderAuditTable(); return; }
+
+  // 同步滑杆与数值
+  Object.keys(PARAM_DEFS).forEach(k => {
+    $$('[data-param="' + k + '"]').forEach(el => { el.value = settings[k]; });
+    const v = $('#v-' + k); if (v) v.textContent = settings[k];
+  });
+  $('#swCal').checked = !!settings.autoCal;
+  $('#swLock').checked = !!settings.locked;
+  $('#tensFields').style.display = settings.mode === 'TENS' ? '' : 'none';
+  $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === settings.mode));
+  const charge = settings.maxCurrent * settings.pw / 1000;
+  $('#chargeTxt').textContent = charge.toFixed(1) + ' μC';
+  renderGroups(); renderAuditTable(); renderPreset();
+}
+
+function applyParam(key, raw) {
+  const def = PARAM_DEFS[key];
+  let v = def.int ? Math.round(+raw) : +raw;
+  if (isNaN(v)) { renderSettings(); return; }
+  v = clamp(v, def.min, def.max);          // 硬限幅：超出监管范围的输入直接钳位
+  if (v === settings[key]) { renderSettings(); return; }
+  const old = settings[key];
+  settings[key] = v;
+  settings.activeGroup = '自定义（未保存）';
+  saveSettings();
+  addAudit(actor(), '参数调整', def.label + ' (' + def.unit + ')', old, v);
+  renderSettings();
+  toast(def.label + '：' + old + ' → ' + v + ' ' + def.unit + '（已写入审计追踪）', 'ok');
+}
+$$('[data-param]').forEach(el => el.addEventListener('input', function () { applyParam(this.dataset.param, this.value); }));
+
+$$('#modeSeg button').forEach(b => b.addEventListener('click', () => {
+  if (settings.mode === b.dataset.m) return;
+  const old = settings.mode;
+  settings.mode = b.dataset.m; settings.activeGroup = '自定义（未保存）'; saveSettings();
+  addAudit(actor(), '模式切换', '输出模式', MODE_TXT[old], MODE_TXT[settings.mode]);
+  renderSettings();
+}));
+$('#swCal').addEventListener('change', function () {
+  const old = settings.autoCal; settings.autoCal = this.checked; saveSettings();
+  addAudit(actor(), '参数调整', '阻抗动态校准', old ? '开启' : '关闭', this.checked ? '开启' : '关闭');
+  renderSettings();
+});
+$('#swLock').addEventListener('change', function () {
+  settings.locked = this.checked; saveSettings();
+  addAudit(actor(), '处方锁定', '处方', this.checked ? '未锁定' : '已锁定', this.checked ? '已锁定' : '未锁定');
+  toast(this.checked ? '处方已锁定：参数组不可切换或删除' : '处方锁定已解除', 'ok');
+  renderGroups();
+});
+
+/* 参数组 */
+function renderGroups() {
+  const box = $('#groupList');
+  box.innerHTML = Object.keys(groups).map(name => {
+    const g = groups[name];
+    return '<div class="group-item' + (name === settings.activeGroup ? ' cur' : '') + '">' +
+      '<div class="gn">' + name + (name === settings.activeGroup ? '（当前）' : '') +
+      '<small>' + MODE_TXT[g.mode] + ' · Δf ' + g.df + ' Hz · ' + g.sessionMin + ' min · 上限 ' + g.maxCurrent + ' mA</small></div>' +
+      '<button class="btn btn-primary btn-sm" data-apply="' + name + '"' + (settings.locked ? ' disabled' : '') + '>应用</button>' +
+      '<button class="btn btn-ghost btn-sm" data-del="' + name + '"' + (settings.locked || Object.keys(groups).length <= 1 ? ' disabled' : '') + '>删除</button></div>';
+  }).join('') + (settings.locked ? '<div class="note warn">处方已锁定，如需调整参数组请先解除锁定。</div>' : '');
+  $$('[data-apply]').forEach(b => b.addEventListener('click', () => applyGroup(b.dataset.apply)));
+  $$('[data-del]').forEach(b => b.addEventListener('click', () => delGroup(b.dataset.del)));
+}
+function applyGroup(name) {
+  if (settings.locked) { toast('处方已锁定', 'warn'); return; }
+  const old = settings.activeGroup;
+  Object.assign(settings, groups[name], { activeGroup: name });
+  saveSettings();
+  addAudit(actor(), '参数组应用', '参数组', old, name);
+  toast('已应用参数组「' + name + '」', 'ok');
+  renderSettings();
+}
+function delGroup(name) {
+  if (settings.locked) { toast('处方已锁定', 'warn'); return; }
+  if (Object.keys(groups).length <= 1) { toast('至少保留一个参数组', 'warn'); return; }
+  delete groups[name]; saveGroups();
+  addAudit(actor(), '参数组删除', '参数组', name, '（已删除）');
+  renderGroups();
+}
+$('#btnSaveGroup').addEventListener('click', () => {
+  const name = $('#groupName').value.trim();
+  if (!name) { toast('请输入参数组名称', 'warn'); return; }
+  groups[name] = { mode: settings.mode, df: settings.df, tensFreq: settings.tensFreq, pw: settings.pw, phase: settings.phase,
+    maxCurrent: settings.maxCurrent, sessionMin: settings.sessionMin, dailyLimit: settings.dailyLimit, autoCal: settings.autoCal };
+  settings.activeGroup = name; saveSettings(); saveGroups();
+  $('#groupName').value = '';
+  addAudit(actor(), '参数组保存', '参数组', '', name);
+  toast('参数组「' + name + '」已保存', 'ok');
+  renderGroups();
+});
+
+/* ---------- 登录系统（医生 / 护士 / 维护工程师 + 患者自助演示） ---------- */
+const LOGIN_PWD = { doctor: '1234', nurse: '2222', tech: '3333' };
+const IDLE_MS = 180000;            // 3 分钟无操作自动注销
+let loginTries = 0, lockUntil = 0, selRole = 'doctor', idleTimer = null;
+const esc = s => String(s === undefined || s === null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+$$('#loginRoles .role-opt').forEach(o => o.addEventListener('click', () => {
+  selRole = o.dataset.r;
+  $$('#loginRoles .role-opt').forEach(x => x.classList.toggle('on', x === o));
+  $('#loginErr').classList.remove('show');
+}));
+function loginErr(msg) { const e = $('#loginErr'); e.textContent = msg; e.classList.add('show'); }
+
+function doLogin() {
+  if (Date.now() < lockUntil) { loginErr('口令连续错误 3 次，已锁定，请 ' + Math.ceil((lockUntil - Date.now()) / 1000) + ' 秒后重试'); return; }
+  const name = $('#loginName').value.trim();
+  const pwd = $('#loginPwd').value;
+  if (!name) { loginErr('请输入姓名 / 工号'); return; }
+  if (pwd === LOGIN_PWD[selRole]) {
+    loginTries = 0;
+    rt.session = { role: selRole, name: name, loginTime: ts(new Date()) };
+    addAudit(actor(), '登录', '会话', '', ROLE_TXT[selRole] + '·' + name + ' 登录成功');
+    $('#loginErr').classList.remove('show');
+    $('#loginPwd').value = '';
+    toast(ROLE_TXT[selRole] + ' ' + name + '，欢迎登录', 'ok');
+    enterApp();
+  } else {
+    loginTries++;
+    addAudit(ROLE_TXT[selRole] + '·' + name, '登录失败', '口令校验', '', '第 ' + loginTries + ' 次错误');
+    if (loginTries >= 3) { lockUntil = Date.now() + 30000; loginTries = 0; loginErr('口令连续错误 3 次，登录已锁定 30 秒'); }
+    else loginErr('口令错误，还可尝试 ' + (3 - loginTries) + ' 次');
+  }
+}
+$('#btnLogin').addEventListener('click', doLogin);
+$('#loginPwd').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+$('#loginName').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginPwd').focus(); });
+
+$('#lnkPatientDemo').addEventListener('click', () => {
+  rt.session = { role: 'patient', name: '自助演示', loginTime: ts(new Date()) };
+  addAudit('患者·自助演示', '进入患者自助演示', '会话', '', '免登录演示模式');
+  toast('已进入患者自助演示：可浏览界面，受控治疗需医护人员登录', 'ok');
+  enterApp();
+});
+
+function enterApp() {
+  $('#loginGate').classList.add('hide');
+  updateHeader(); renderControls(); renderPatBanner(); renderIntensity();
+  if (rt.currentView === 'settings') renderSettings();
+  if (rt.currentView === 'patients') renderPatients();
+  resetIdle();
+}
+
+function doLogout(auto) {
+  if (!rt.session) return;
+  if (rt.state === 'running' || rt.state === 'paused' || rt.state === 'rampup' || rt.state === 'rampdown') {
+    toast('治疗进行中，请先停止治疗再退出登录', 'warn');
+    if (auto) resetIdle();
+    return;
+  }
+  addAudit(actor(), auto ? '自动注销' : '退出登录', '会话',
+    ROLE_TXT[rt.session.role] + '·' + rt.session.name, auto ? '180 秒无操作' : '手动退出');
+  rt.session = null; rt.bound = null;
+  clearTimeout(idleTimer); idleTimer = null;
+  closeModal();
+  $('#loginGate').classList.remove('hide');
+  updateHeader(); renderControls(); renderPatBanner(); renderIntensity();
+}
+$('#btnLogoutTop').addEventListener('click', () => doLogout(false));
+
+function resetIdle() {
+  clearTimeout(idleTimer);
+  if (rt.session) idleTimer = setTimeout(() => { doLogout(true); }, IDLE_MS);
+}
+['click', 'keydown'].forEach(ev => document.addEventListener(ev, resetIdle, true));
+
+function updateHeader() {
+  const rb = $('#roleBadge'), ui = $('#userInfo'), lo = $('#btnLogoutTop');
+  if (rt.session) {
+    rb.textContent = ROLE_TXT[rt.session.role];
+    rb.className = 'badge ' + rt.session.role;
+    ui.textContent = '当前用户：' + ROLE_TXT[rt.session.role] + ' · ' + rt.session.name;
+    ui.style.display = ''; lo.style.display = '';
+  } else {
+    rb.textContent = '未登录'; rb.className = 'badge st-idle';
+    ui.textContent = ''; ui.style.display = 'none'; lo.style.display = 'none';
+  }
+  $('#techTreatNote').style.display = (rt.session && rt.session.role === 'tech') ? '' : 'none';
+}
+
+/* ---------- 患者绑定（治疗门禁核心） ---------- */
+function activeRxOf(pid) { return rxL.find(r => r.patientId === pid && r.active) || null; }
+
+function renderPatBanner() {
+  const bn = $('#patBanner'), info = $('#patBannerInfo');
+  if (rt.bound) {
+    const p = patients.find(x => x.id === rt.bound.patientId);
+    const rx = activeRxOf(rt.bound.patientId);
+    bn.className = 'bound';
+    info.innerHTML = '<b>当前患者：' + esc(rt.bound.patientId) + ' · ' + esc(p ? p.name : '未知') + '</b>' +
+      (p && p.diagnosis ? '（' + esc(p.diagnosis) + '）' : '') + '<br>' +
+      (rx ? '有效处方：' + esc(rx.name) + ' · 强度上限 ' + rx.ceiling + ' mA · 单次 ' + rx.sessionMin + ' min'
+          : '<span style="color:var(--danger);font-weight:700">无有效处方 —— 不能开始治疗，请联系医生下发</span>');
+    $('#btnBindPat').textContent = '更换患者';
+  } else {
+    bn.className = 'unbound';
+    info.innerHTML = '<b>未选择患者</b> —— 开始治疗前必须绑定患者 ID';
+    $('#btnBindPat').textContent = '选择患者';
+  }
+}
+
+$('#btnBindPat').addEventListener('click', () => {
+  if (!rt.session || rt.session.role === 'patient') {
+    guideModal('受控操作需医护人员登录', '绑定患者属于受控治疗流程，请由<b>医生或护士</b>登录后操作。');
+    return;
+  }
+  if (rt.session.role === 'tech') { toast('维护账号无需绑定患者', 'warn'); return; }
+  if (rt.state !== 'idle') { toast('治疗进行中，不可更换患者', 'warn'); return; }
+  openModal('<h2>选择 / 绑定患者</h2>' +
+    (rt.bound ? '<div class="note" style="margin-bottom:10px">当前已绑定：<b>' + esc(rt.bound.patientId) + '</b>，重新绑定将覆盖。</div>' : '') +
+    '<div class="field"><label>患者 ID（就诊卡号 / 住院号）</label>' +
+    '<input type="text" id="bindId" placeholder="如 P001，输入后回车检索" autocomplete="off"></div>' +
+    '<div style="display:flex;gap:10px;margin-bottom:12px">' +
+    '<button class="btn btn-primary btn-sm" id="btnFindPat">检索</button>' +
+    '<button class="btn btn-ghost btn-sm" id="btnScanSim">扫码模拟（填入 P001）</button></div>' +
+    '<div id="bindResult"></div>' +
+    '<div class="acts"><button class="btn btn-ghost" onclick="closeModal()">关闭</button></div>');
+  const doFind = () => {
+    const q = $('#bindId').value.trim().toLowerCase();
+    const box = $('#bindResult');
+    if (!q) { box.innerHTML = ''; return; }
+    const p = patients.find(x => x.id.toLowerCase() === q) || patients.find(x => x.name.toLowerCase().indexOf(q) >= 0);
+    if (!p) { box.innerHTML = '<div class="empty">未找到 ID / 姓名匹配的患者，请在「患者与处方」页建档</div>'; return; }
+    const rx = activeRxOf(p.id);
+    box.innerHTML = '<div class="rx-item"><div class="rx-head"><span class="rx-name">' + esc(p.id) + ' · ' + esc(p.name) + '</span>' +
+      '<span class="tag ' + (rx ? 'on">有有效处方' : 'off">无有效处方') + '</span></div>' +
+      '<div class="rx-meta">' + esc(p.gender || '--') + ' · ' + esc(p.birth || '--') + ' · ' + esc(p.diagnosis || '未填写诊断') +
+      (rx ? '<br>处方：' + esc(rx.name) + ' · 上限 ' + rx.ceiling + ' mA · ' + rx.sessionMin + ' min' : '') + '</div>' +
+      '<div style="text-align:right;margin-top:8px"><button class="btn btn-go btn-sm" id="btnDoBind">绑定该患者</button></div></div>';
+    $('#btnDoBind').addEventListener('click', () => {
+      rt.bound = { patientId: p.id, rxId: rx ? rx.id : '' };
+      addAudit(actor(), '绑定患者', '治疗会话', '', p.id + ' ' + p.name + (rx ? ' · 处方 ' + rx.id : ' · 无有效处方'));
+      renderPatBanner(); renderIntensity();
+      closeModal();
+      toast('已绑定患者 ' + p.id + ' ' + p.name, 'ok');
+    });
+  };
+  $('#btnFindPat').addEventListener('click', doFind);
+  $('#bindId').addEventListener('keydown', e => { if (e.key === 'Enter') doFind(); });
+  $('#btnScanSim').addEventListener('click', () => { $('#bindId').value = 'P001'; doFind(); });
+  setTimeout(() => { const b = $('#bindId'); if (b) b.focus(); }, 60);
+});
+
+/* ---------- 患者档案与处方管理 ---------- */
+let patSel = null;
+
+function renderPatients() {
+  const role = rt.session ? rt.session.role : null;
+  const doc = role === 'doctor';
+  $('#btnNewPatient').style.display = doc ? '' : 'none';
+  const note = $('#nursePatNote');
+  if (role === 'nurse' || role === 'tech') {
+    note.style.display = '';
+    note.textContent = ROLE_TXT[role] + '账号：患者档案与处方由医生维护，仅可查看。';
+  } else note.style.display = 'none';
+
+  const f = ($('#patSearch').value || '').trim().toLowerCase();
+  // 隐私保护：默认不展示全部患者，仅在输入姓名/ID 检索后显示匹配结果
+  let list = [];
+  let emptyHint = '<div class="empty">请在上方输入患者姓名（或 ID）进行检索<br>全部患者档案已加密存于后端数据库，默认不在前端列出。</div>';
+  if (f) {
+    list = patients.filter(p => p.id.toLowerCase().indexOf(f) >= 0 || p.name.toLowerCase().indexOf(f) >= 0);
+    emptyHint = '<div class="empty">未找到匹配的患者，请检查姓名 / ID 拼写。</div>';
+  }
+  $('#patList').innerHTML = list.length ? list.map(p => {
+    return '<div class="pat-item' + (patSel === p.id ? ' cur' : '') + '" data-pid="' + esc(p.id) + '">' +
+      '<div class="pi-id">' + esc(p.id) + ' · ' + esc(p.name) + '</div></div>';
+  }).join('') : emptyHint;
+  $$('#patList .pat-item').forEach(el => el.addEventListener('click', () => { patSel = el.dataset.pid; renderPatients(); }));
+  renderPatDetail();
+}
+
+function renderPatDetail() {
+  const box = $('#patDetailBody');
+  const p = patients.find(x => x.id === patSel);
+  if (!p) { box.innerHTML = '<div class="empty">请从左侧选择一位患者</div>'; return; }
+  const doc = rt.session && rt.session.role === 'doctor';
+  const rxs = rxL.filter(r => r.patientId === p.id);
+  let h = '<div class="preset-line"><span>患者 ID</span><b>' + esc(p.id) + '</b></div>' +
+    '<div class="preset-line"><span>姓名</span><b>' + esc(p.name) + '</b></div>' +
+    '<div class="preset-line"><span>性别 / 出生日期</span><b>' + esc(p.gender || '--') + ' / ' + esc(p.birth || '--') + '</b></div>' +
+    '<div class="preset-line"><span>诊断</span><b>' + esc(p.diagnosis || '--') + '</b></div>' +
+    '<div class="preset-line"><span>联系方式</span><b>' + esc(p.contact || '--') + '</b></div>' +
+    '<div class="preset-line"><span>建档</span><b>' + esc(p.createdAt || '--') + ' · ' + esc(p.createdBy || '--') + '</b></div>';
+  if (doc) h += '<div style="display:flex;gap:10px;margin:14px 0 4px;flex-wrap:wrap">' +
+    '<button class="btn btn-primary btn-sm" id="btnEditPat">编辑档案</button>' +
+    '<button class="btn btn-go btn-sm" id="btnNewRx">下发新处方</button>' +
+    '<button class="btn btn-danger btn-sm" id="btnDelPat">删除档案</button></div>';
+  h += '<h3 style="margin-top:16px"><span class="dot"></span>处方记录（' + rxs.length + '）</h3>';
+  h += rxs.length ? rxs.map(r =>
+    '<div class="rx-item"><div class="rx-head"><span class="rx-name">' + esc(r.name) + '</span>' +
+    '<span class="tag ' + (r.active ? 'on">当前有效' : 'off">已替换') + '</span></div>' +
+    '<div class="rx-meta">Δf ' + r.df + ' Hz · TENS ' + r.tensFreq + ' Hz · 脉宽 ' + r.pw + ' μs · 相位 ' + r.phase + '° · 单次 ' + r.sessionMin + ' min · 强度上限 <b>' + r.ceiling + ' mA</b><br>' +
+    '下发：' + esc(r.createdAt) + ' · 医生：' + esc(r.doctorName || '--') + (r.replacedAt ? '<br>被替换：' + esc(r.replacedAt) : '') + '</div></div>').join('')
+    : '<div class="empty">暂无处方记录' + (doc ? '，可点击上方「下发新处方」' : '') + '</div>';
+  h += '<h3 style="margin-top:16px"><span class="dot"></span>历史治疗记录</h3>' +
+    '<div id="patTreatBox"><div class="empty">加载中…</div></div>';
+  h += '<div class="note" style="margin-top:10px">患者档案可修订或删除（软删除，历史治疗记录与审计日志保留）。</div>';
+  box.innerHTML = h;
+  if (doc) {
+    $('#btnEditPat').addEventListener('click', () => openPatModal(p));
+    $('#btnNewRx').addEventListener('click', () => openRxModal(p));
+    $('#btnDelPat').addEventListener('click', async () => {
+      if (!confirm('确认删除患者 ' + p.id + ' ' + p.name + ' 的档案？删除后医生端不再显示，历史治疗记录仍保留在数据库中。')) return;
+      try {
+        await api.del('/api/patients/' + encodeURIComponent(p.id));
+        addAudit(actor(), '患者删除', '患者 ' + p.id, p.name + ' · ' + (p.diagnosis || '--'), '已删除（软删除）');
+        patients = patients.filter(x => x.id !== p.id);
+        rxL = rxL.filter(r => r.patientId !== p.id);
+        patSel = null;
+        renderPatients();
+        toast('患者档案已删除', 'ok');
+      } catch (e) {
+        toast('删除失败：' + e.message, 'err');
+      }
+    });
+  }
+  loadPatientTreatments(p.id);
+}
+
+/* 从数据库读取该患者的历次治疗记录 */
+async function loadPatientTreatments(pid) {
+  const box = $('#patTreatBox');
+  if (!box) return;
+  try {
+    const rows = await api.get('/api/treatments?patientId=' + encodeURIComponent(pid) + '&limit=50');
+    if (patSel !== pid || !$('#patTreatBox')) return;
+    if (!rows.length) { box.innerHTML = '<div class="empty">暂无治疗记录</div>'; return; }
+    const doc = rt.session && rt.session.role === 'doctor';
+    box.innerHTML = '<div style="overflow:auto"><table>' +
+      '<tr><th>开始时间</th><th>时长</th><th>结果</th><th>峰值</th><th>操作者</th>' + (doc ? '<th>操作</th>' : '') + '</tr>' +
+      rows.map(r => '<tr><td>' + esc(r.start) + '</td><td>' + Math.round((r.actualSec || 0) / 60) + ' min</td>' +
+        '<td' + (r.status === '完成' ? ' class="tag-ok"' : ' class="tag-bad"') + '>' + esc(r.status) + '</td>' +
+        '<td>' + (r.intensityPeak === null ? '--' : r.intensityPeak) + ' mA</td>' +
+        '<td>' + esc(r.operatorName || r.operatorRole || '--') + '</td>' +
+        (doc ? '<td><button class="btn btn-ghost btn-sm" data-del-tr="' + r.id + '">删除</button></td>' : '') + '</tr>').join('') +
+      '</table></div>';
+    box.querySelectorAll('[data-del-tr]').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm('确认删除该条治疗记录？此操作不可恢复。')) return;
+      try {
+        await api.del('/api/treatments/' + btn.dataset.delTr);
+        addAudit(actor(), '删除治疗记录', '患者 ' + pid, '', '记录 ' + btn.dataset.delTr);
+        toast('治疗记录已删除', 'ok');
+        loadPatientTreatments(pid);
+      } catch (e) {
+        toast('删除失败：' + e.message, 'err');
+      }
+    }));
+  } catch (e) {
+    box.innerHTML = '<div class="empty">治疗记录加载失败：' + esc(e.message) + '</div>';
+  }
+}
+$('#patSearch').addEventListener('input', renderPatients);
+$('#btnNewPatient').addEventListener('click', () => openPatModal(null));
+
+function nextPatId() {
+  let n = patients.length + 1, id;
+  do { id = 'P' + String(n).padStart(3, '0'); n++; } while (patients.some(p => p.id === id));
+  return id;
+}
+
+function openPatModal(p) {
+  if (!rt.session || rt.session.role !== 'doctor') { toast('仅医生可新建 / 编辑患者档案', 'warn'); return; }
+  const isNew = !p;
+  openModal('<h2>' + (isNew ? '新建患者档案' : '编辑患者档案') + '</h2>' +
+    '<div class="grid2">' +
+    '<div class="field"><label>患者 ID（就诊卡号 / 住院号）</label><input type="text" id="pfId" value="' + esc(isNew ? nextPatId() : p.id) + '"' + (isNew ? '' : ' disabled') + '></div>' +
+    '<div class="field"><label>姓名（必填）</label><input type="text" id="pfName" value="' + esc(isNew ? '' : p.name) + '"></div></div>' +
+    '<div class="grid2">' +
+    '<div class="field"><label>性别</label><select id="pfGender">' +
+    '<option' + (!isNew && p.gender === '男' ? ' selected' : '') + '>男</option>' +
+    '<option' + (!isNew && p.gender === '女' ? ' selected' : '') + '>女</option></select></div>' +
+    '<div class="field"><label>出生日期</label><input type="text" id="pfBirth" placeholder="YYYY-MM-DD" value="' + esc(!isNew && p.birth ? p.birth : '') + '"></div></div>' +
+    '<div class="field"><label>诊断</label><input type="text" id="pfDiag" placeholder="如：糖尿病性胃轻瘫" value="' + esc(!isNew && p.diagnosis ? p.diagnosis : '') + '"></div>' +
+    '<div class="field"><label>联系方式</label><input type="text" id="pfContact" value="' + esc(!isNew && p.contact ? p.contact : '') + '"></div>' +
+    '<div class="note">患者档案可修订或删除；删除为软删除，历史治疗记录与审计日志保留。</div>' +
+    '<div class="acts"><button class="btn btn-ghost" onclick="closeModal()">取消</button>' +
+    '<button class="btn btn-primary" id="pfSave">保存档案</button></div>');
+  $('#pfSave').addEventListener('click', async () => {
+    const id = $('#pfId').value.trim(), name = $('#pfName').value.trim();
+    if (!id) { toast('患者 ID 不能为空', 'warn'); return; }
+    if (!name) { toast('请输入患者姓名', 'warn'); return; }
+    if (isNew && patients.some(x => x.id === id)) { toast('患者 ID「' + id + '」已存在，请更换', 'err'); return; }
+    const rec = {
+      id: id, name: name, gender: $('#pfGender').value,
+      birth: $('#pfBirth').value.trim(), diagnosis: $('#pfDiag').value.trim(), contact: $('#pfContact').value.trim()
+    };
+    try {
+      if (isNew) {
+        rec.createdBy = actor();
+        const saved = await api.post('/api/patients', rec);
+        patients.push(saved);
+        addAudit(actor(), '患者建档', '患者 ' + id, '', name + ' · ' + (rec.diagnosis || '未填写诊断'));
+        toast('患者档案已建立：' + id + ' ' + name, 'ok');
+      } else {
+        const old = patients.find(x => x.id === p.id);
+        const oldDesc = old.name + ' · ' + (old.diagnosis || '--');
+        const saved = await api.put('/api/patients/' + encodeURIComponent(p.id), rec);
+        Object.assign(old, saved);
+        addAudit(actor(), '患者编辑', '患者 ' + p.id, oldDesc, name + ' · ' + (rec.diagnosis || '--'));
+        toast('患者档案已更新', 'ok');
+      }
+      patSel = id;
+      closeModal(); renderPatients();
+    } catch (e) {
+      toast('保存失败：' + e.message, 'err');
+    }
+  });
+}
+
+function openRxModal(p) {
+  if (!rt.session || rt.session.role !== 'doctor') { toast('仅医生可下发处方', 'warn'); return; }
+  const cur = activeRxOf(p.id);
+  const gNames = Object.keys(groups);
+  openModal('<h2>下发处方 · ' + esc(p.id) + ' ' + esc(p.name) + '</h2>' +
+    (cur ? '<div class="note warn" style="margin-bottom:12px">该患者当前已有有效处方「' + esc(cur.name) + '」（上限 ' + cur.ceiling + ' mA）。下发新处方后，旧处方将标记为「已替换」并保留历史。</div>' : '') +
+    '<div class="field"><label>处方名称</label><input type="text" id="rxName" value="' + esc(cur ? cur.name : '胃起搏标准方案') + '"></div>' +
+    '<div class="field"><label>套用参数组模板</label><select id="rxTpl"><option value="">自定义参数</option>' +
+    gNames.map(n => '<option value="' + esc(n) + '">' + esc(n) + '（Δf ' + groups[n].df + ' Hz · ' + groups[n].sessionMin + ' min · 上限 ' + groups[n].maxCurrent + ' mA）</option>').join('') +
+    '</select></div>' +
+    '<div class="grid3">' +
+    '<div class="field"><label>差频 Δf (Hz)</label><input type="number" id="rxDf" min="1" max="100" step="1" value="40"></div>' +
+    '<div class="field"><label>TENS 频率 (Hz)</label><input type="number" id="rxTf" min="1" max="150" step="1" value="100"></div>' +
+    '<div class="field"><label>脉宽 (μs)</label><input type="number" id="rxPw" min="50" max="1000" step="10" value="250"></div></div>' +
+    '<div class="grid3">' +
+    '<div class="field"><label>相位差 (°)</label><input type="number" id="rxPh" min="0" max="180" step="5" value="0"></div>' +
+    '<div class="field"><label>单次时长 (min)</label><input type="number" id="rxMin" min="10" max="90" step="5" value="30"></div>' +
+    '<div class="field"><label>强度安全上限 (mA)</label><input type="number" id="rxCap" min="1" max="40" step="0.5" value="15"></div></div>' +
+    '<div class="note warn">强度安全上限将强制约束治疗中的强度调节，操作端不可逾越（设备硬限幅 40 mA）。</div>' +
+    '<div class="acts"><button class="btn btn-ghost" onclick="closeModal()">取消</button>' +
+    '<button class="btn btn-primary" id="rxGo">下发处方</button></div>');
+  $('#rxTpl').addEventListener('change', function () {
+    const g = groups[this.value]; if (!g) return;
+    $('#rxDf').value = g.df; $('#rxTf').value = g.tensFreq; $('#rxPw').value = g.pw;
+    $('#rxPh').value = g.phase; $('#rxMin').value = g.sessionMin; $('#rxCap').value = g.maxCurrent;
+  });
+  $('#rxGo').addEventListener('click', () => {
+    const name = $('#rxName').value.trim();
+    if (!name) { toast('请输入处方名称', 'warn'); return; }
+    const df = clamp(Math.round(+$('#rxDf').value) || 40, HARD.dfMin, HARD.dfMax);
+    const tf = clamp(Math.round(+$('#rxTf').value) || 100, 1, HARD.tensFreqMax);
+    const pw = clamp(Math.round(+$('#rxPw').value) || 250, HARD.pwMin, HARD.pwMax);
+    const ph = clamp(Math.round(+$('#rxPh').value) || 0, 0, HARD.phaseMax);
+    const min = clamp(Math.round(+$('#rxMin').value) || 30, 10, HARD.sessionMax);
+    const cap = clamp(+(+$('#rxCap').value).toFixed(1) || 15, 1, HARD.currentMax);
+    // 二次确认
+    openModal('<h2>确认下发处方</h2>' +
+      '<div class="preset-line"><span>患者</span><b>' + esc(p.id) + ' ' + esc(p.name) + '</b></div>' +
+      '<div class="preset-line"><span>处方名称</span><b>' + esc(name) + '</b></div>' +
+      '<div class="preset-line"><span>参数</span><b>Δf ' + df + ' Hz · TENS ' + tf + ' Hz · 脉宽 ' + pw + ' μs · 相位 ' + ph + '°</b></div>' +
+      '<div class="preset-line"><span>单次时长</span><b>' + min + ' min</b></div>' +
+      '<div class="preset-line"><span>强度安全上限</span><b>' + cap + ' mA</b></div>' +
+      (cur ? '<div class="note warn" style="margin-top:10px">确认后，当前有效处方「' + esc(cur.name) + '」将被标记为「已替换」。</div>' : '') +
+      '<div class="acts"><button class="btn btn-ghost" onclick="closeModal()">再想想</button>' +
+      '<button class="btn btn-danger" id="rxConfirm">确认下发</button></div>');
+    $('#rxConfirm').addEventListener('click', async () => {
+      const rx = {
+        id: 'RX' + Date.now(), patientId: p.id, doctorName: rt.session.name, name: name,
+        df: df, tensFreq: tf, pw: pw, phase: ph, maxCurrent: cap, sessionMin: min, ceiling: cap,
+        active: true
+      };
+      try {
+        const saved = await api.post('/api/prescriptions', rx);
+        if (cur) {
+          cur.active = false; cur.replacedAt = ts(new Date());
+          addAudit(actor(), '处方替换', '患者 ' + p.id, cur.name + '（上限 ' + cur.ceiling + ' mA）', '标记为已替换');
+        }
+        rxL.unshift(saved);
+        addAudit(actor(), '处方下发', '患者 ' + p.id + ' ' + p.name, '', name + ' · 上限 ' + cap + ' mA · ' + min + ' min');
+        if (rt.bound && rt.bound.patientId === p.id) { rt.bound.rxId = saved.id; renderPatBanner(); renderIntensity(); }
+        closeModal(); renderPatients();
+        toast('处方已下发并生效', 'ok');
+      } catch (e) {
+        toast('处方下发失败：' + e.message, 'err');
+      }
+    });
+  });
+}
+
+/* 演示工具：模拟电极异常 */
+$('#simNormal').addEventListener('click', () => { rt.sim = 'normal'; toast('电极状态恢复正常', 'ok'); });
+$('#simOpen').addEventListener('click', () => { rt.sim = 'open'; addAudit(actor(), '演示模拟', '电极接触', '正常', '阻抗过高'); toast('已模拟电极脱落，若在输出中将触发联锁', 'warn'); });
+$('#simShort').addEventListener('click', () => { rt.sim = 'short'; addAudit(actor(), '演示模拟', '电极接触', '正常', '阻抗过低'); toast('已模拟电极短路，若在输出中将触发联锁', 'warn'); });
+
+/* 审计表 */
+function renderAuditTable() {
+  const tb = $('#auditTable');
+  tb.classList.toggle('is-empty', !auditL.length);
+  if (!auditL.length) { tb.innerHTML = '<tr><td class="empty">暂无审计记录</td></tr>'; return; }
+  tb.innerHTML = '<tr><th>时间</th><th>操作者</th><th>操作</th><th>对象</th><th>变更前</th><th>变更后</th></tr>' +
+    auditL.slice(0, 30).map(a =>
+      '<tr><td>' + a.time + '</td><td>' + a.actor + '</td><td>' + a.action + '</td><td>' + a.target + '</td><td>' + a.old + '</td><td>' + a.new + '</td></tr>').join('');
+}
+
+/* ---------- 初始化（故障安全：上电输出为 0） ---------- */
+(async function init() {
+  // 患者档案与处方由本地 MySQL 提供，经后端 API 读取
+  try {
+    const [ps, rxs] = await Promise.all([api.get('/api/patients'), api.get('/api/prescriptions')]);
+    patients = ps; rxL = rxs;
+  } catch (e) {
+    toast('数据库未连接，患者数据暂不可用：' + e.message, 'err');
+  }
+  rt.intensity = 0;
+  renderStatus(); renderControls(); renderChannels(); renderPreset();
+  renderPatBanner(); updateHeader();
+  if (rt.currentView === 'patients') renderPatients();
+  $('#clock').textContent = ts(new Date()).slice(11);
+  addAudit('系统', '上电自检', '故障安全', '', '复位完成，输出 0 mA');
+})();
+
+/* ---------- PWA：离线缓存与“安装到设备” ---------- */
+let installPrompt = null;
+const btnInstall = $('#btnInstall');
+
+if (btnInstall) {
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    installPrompt = e;
+    btnInstall.classList.add('show');
+  });
+
+  btnInstall.addEventListener('click', async () => {
+    if (!installPrompt) {
+      openModal('<h2>安装到手机 / 电脑</h2>' +
+        '<div class="note" style="line-height:1.9">' +
+        '<b>Android（Chrome / Edge）</b>：右上角菜单 → “安装应用”或“添加到主屏幕”。<br>' +
+        '<b>iPhone（Safari）</b>：底部“分享”按钮 → “添加到主屏幕”。<br>' +
+        '<b>Windows（Edge / Chrome）</b>：地址栏右侧的“安装”图标，或菜单 → “应用” → “安装此站点”。<br><br>' +
+        '安装后可从桌面图标直接启动，并以独立窗口运行。</div>' +
+        '<div class="acts"><button class="btn btn-primary" onclick="closeModal()">知道了</button></div>');
+      return;
+    }
+    installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === 'accepted') btnInstall.classList.remove('show');
+    installPrompt = null;
+  });
+
+  window.addEventListener('appinstalled', () => {
+    btnInstall.classList.remove('show');
+    toast('已安装到设备，可从桌面图标直接启动', 'ok');
+  });
+}
+
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+} else if (location.protocol === 'file:') {
+  // 直接双击打开时提示使用本地服务方式，才能安装为应用
+  console.info('当前以文件方式打开；运行“启动应用.bat”后可安装为桌面/手机应用。');
+}
+</script>
+</body>
+</html>

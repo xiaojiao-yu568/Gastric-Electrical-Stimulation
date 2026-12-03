@@ -1,0 +1,16 @@
+# 依赖与运行时（体积大，克隆后自行安装）
+server/node_modules/
+node_modules/
+runtime/
+
+# 日志与临时文件
+*.log
+bridge.log
+_verify.png
+
+# 本地数据库数据目录（如放在项目内）
+data/
+mysql/
+
+# 截图与草稿
+.screenshots/

@@ -1,0 +1,88 @@
+==========================================================
+硬件实时状态（固件回传）组件 · 源码
+用法：把下面三段分别粘贴到目标软件对应的位置
+  1. HTML  → 页面结构中（卡片放哪就贴哪）
+  2. CSS   → 样式表或 <style> 中
+  3. JS    → </body> 之前或脚本文件中
+==========================================================
+
+
+/* ========== 1. HTML ========== */
+
+<div class="hw-card">
+  <h3 class="hw-title"><span class="hw-dot"></span>硬件实时状态（固件回传）</h3>
+  <div class="hw-line">
+    <span class="hw-led" id="hwLed"></span>
+    <b id="hwLink">桥接未连接</b>
+    <span class="hw-badge" id="hwState">--</span>
+  </div>
+  <div class="hw-detail" id="hwDetail">等待本地桥接 127.0.0.1:8799 /status …</div>
+</div>
+
+
+/* ========== 2. CSS ========== */
+
+.hw-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px 20px;
+  box-shadow:0 1px 2px rgba(15,23,42,.04);font-family:-apple-system,"Microsoft YaHei",sans-serif}
+.hw-title{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:16px;
+  font-weight:700;color:#0e7490;letter-spacing:.3px}
+.hw-dot{width:8px;height:8px;border-radius:50%;background:#2dd4bf;flex:none}
+.hw-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hw-led{width:10px;height:10px;border-radius:50%;background:#cbd5e1;transition:.2s;flex:none}
+.hw-led.on{background:#22c55e;box-shadow:0 0 6px #22c55e}
+.hw-led.off{background:#ef4444;box-shadow:0 0 6px #ef4444}
+.hw-line b{font-size:18px;color:#0f172a}
+.hw-badge{padding:3px 12px;border-radius:999px;font-size:12.5px;font-weight:600;
+  background:#f1f5f9;color:#475569}
+.hw-badge.run{background:#dcfce7;color:#166534}
+.hw-detail{margin-top:10px;font-size:13.5px;color:#64748b;line-height:1.6}
+
+
+/* ========== 3. JavaScript ========== */
+
+(function () {
+  const HW_URL  = 'http://127.0.0.1:8799';   // 桥接地址，按需修改
+  const POLL_MS = 2000;
+  const $ = id => document.getElementById(id);
+  const led = $('hwLed'), link = $('hwLink'), st = $('hwState'), det = $('hwDetail');
+  if (!led) return;
+
+  function renderHw(s) {
+    if (!s || !s.online) {                    // 离线 / 无响应
+      led.className = 'hw-led off';
+      link.textContent = '硬件离线';
+      st.className = 'hw-badge'; st.textContent = '未回传';
+      det.textContent = '原因：' + (s ? s.reason : '无响应') + ' · 检查桥接窗口与 ST-LINK 接线';
+      return;
+    }
+    led.className = 'hw-led on';              // 在线
+    link.textContent = '硬件在线';
+    const treating = s.state === 1;
+    st.className = 'hw-badge' + (treating ? ' run' : '');
+    st.textContent = treating ? '治疗中' : '空闲';
+    const m = Math.floor(s.run_seconds / 60), sec = s.run_seconds % 60;
+    det.textContent = '本次已运行 ' + m + ' 分 ' + (sec < 10 ? '0' : '') + sec +
+      ' 秒 · 输出 ' + s.freq_a + ' Hz 正弦 · 幅度 ' + s.amp + '/255';
+  }
+
+  function pollHw() {
+    fetch(HW_URL + '/status', { cache: 'no-store' })
+      .then(r => r.json()).then(renderHw)
+      .catch(() => renderHw(null));           // 桥接没开时静默降级成“离线”
+  }
+  pollHw();
+  setInterval(pollHw, POLL_MS);
+})();
+
+
+/* ========== 对接说明 ==========
+  1. 接口字段沿用现有固件回传格式：
+     online       是否在线（true/false）
+     state        1 = 治疗中，0 = 空闲
+     run_seconds  本次运行秒数
+     freq_a       输出频率 Hz
+     amp          输出幅度 0~255
+     reason       离线原因文字
+  2. 桥接程序必须允许跨域（Access-Control-Allow-Origin），否则浏览器会拦截响应。
+  3. 若目标软件用 Vue / React，把三个元素改为数据绑定，只保留 renderHw 的判断逻辑即可。
+*/
