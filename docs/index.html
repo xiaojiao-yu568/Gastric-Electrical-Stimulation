@@ -1063,7 +1063,21 @@ function hwRender(s) {
   det.textContent = d;
 }
 
+const HW_DEMO = /[?&]hwdemo=1/.test(location.search);
+const HW_DEMO_START = Date.now();
 function hwPoll() {
+  if (HW_DEMO) {                              // 演示模式：5 秒后模拟“硬件接入”
+    const t = Date.now() - HW_DEMO_START;
+    if (t < 5000) {
+      hwRender({ online: false, reason: 'no-stlink' });
+    } else {
+      hwRender({ online: true, state: 0, run_seconds: Math.floor((t - 5000) / 1000),
+                 freq_a: 100, amp: 128, vdd_mv: 3260 });
+    }
+    const d = $('#hwDetail');
+    if (d) d.textContent = '【演示模式·模拟数据】' + d.textContent;
+    return;
+  }
   fetch(HW_URL + '/status', { cache: 'no-store' })
     .then(r => r.ok ? r.json() : Promise.reject(new Error('bad status')))
     .then(hwRender)
