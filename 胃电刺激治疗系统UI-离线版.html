@@ -1056,8 +1056,10 @@ function hwRender(s) {
   badge.className = 'hw-badge' + (treating ? ' run' : ' on');
   badge.textContent = treating ? '治疗中' : '空闲';
   const secs = Number(s.run_seconds) || 0;
+  const fqRaw = Number(s.freq_a) || 0;
+  const fqTxt = fqRaw >= 1000 ? (fqRaw / 1000).toFixed(1) + ' Hz' : fqRaw + ' Hz';
   let d = '本次运行 ' + Math.floor(secs / 60) + ' 分 ' + String(secs % 60).padStart(2, '0') +
-    ' 秒 · 输出 ' + (s.freq_a || 0) + ' Hz · 幅度 ' + (s.amp || 0) + '/255';
+    ' 秒 · 输出 ' + fqTxt + ' · 幅度 ' + (s.amp || 0) + '/255';
   if (s.vdd_mv) d += ' · 板载 ' + (s.vdd_mv / 1000).toFixed(2) + ' V';
   if (Number(s.error)) d += ' · 故障码 ' + s.error;
   det.textContent = d;

@@ -74,7 +74,10 @@ function Send-Cmd([string]$cmd) {
 
 # Read telemetry struct from MCU SRAM via SWD, return hashtable for JSON
 function Get-Status {
-  $tmp = Join-Path $env:TEMP 'ges100_telem.bin'
+  $tmpDir = Join-Path $env:ProgramData 'GES100'
+  if (-not (Test-Path $tmpDir)) { try { New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null } catch {} }
+  if (-not (Test-Path $tmpDir)) { $tmpDir = $env:SystemDrive + '\' }
+  $tmp = Join-Path $tmpDir 'ges100_telem.bin'
   $out = & $Cli -c port=SWD mode=HOTPLUG -u $TelemAddr $TelemSize $tmp 2>&1
   if ($LASTEXITCODE -ne 0) {
     return @{ online = $false; reason = 'no-stlink' }
