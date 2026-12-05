@@ -35,6 +35,19 @@ if (-not ($HexFile -and (Test-Path $HexFile))) {
   exit 1
 }
 
+# STM32_Programmer_CLI rejects non-ASCII paths (e.g. Chinese user folder):
+# stage the hex file into an English-only directory before flashing.
+$stageDir = Join-Path $env:ProgramData 'GES100'
+if (-not (Test-Path $stageDir)) { try { New-Item -ItemType Directory -Path $stageDir -Force | Out-Null } catch {} }
+if (-not (Test-Path $stageDir)) { $stageDir = $env:SystemDrive + '\' }
+try {
+  $staged = Join-Path $stageDir (Split-Path $HexFile -Leaf)
+  Copy-Item -LiteralPath $HexFile -Destination $staged -Force
+  $HexFile = $staged
+} catch {
+  "  WARN: cannot stage hex to English path, using original path."
+}
+
 "============================================================"
 "  Flash: $(Split-Path $HexFile -Leaf)"
 "  CLI  : $Cli"
