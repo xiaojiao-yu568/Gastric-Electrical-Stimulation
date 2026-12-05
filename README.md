@@ -24,9 +24,8 @@ server/                     Node.js 后端
   setup.js                  一次性初始化：建库建表 + 生成 100 名模拟患者
   schema.sql                数据库结构
   config.js                 数据库与端口配置
-bridge.ps1                  硬件桥接（网页 → 串口 → 单片机）
+bridge 仅保留 ST-LINK 版：见 `硬件联动_便携包\`（bridge.ps1 / 启动硬件联动.bat）
 启动应用.bat                一键启动 MySQL + 后端
-启动硬件联动.bat            单独启动桥接
 README.md                   本文件
 ```
 
@@ -73,14 +72,18 @@ db: { host: '127.0.0.1', port: 3307, user: 'ges_app', password: '...', database:
 | 护士 | 2222 |
 | 维护工程师 | 3333 |
 
-## 硬件联动（可选）
+## 硬件联动（可选，ST-LINK 方案）
 
-1. 按 `bridge.ps1` 顶部注释确认串口（默认自动选第一个，或用 `-ComPort COM3` 指定）
-2. 双击 `启动硬件联动.bat`，桥接监听 `http://127.0.0.1:8799`
-3. 单片机串口参数 9600 / 8N1，收到 `1` 点亮、`0` 熄灭（参考 `硬件联动包` 内固件示例）
-4. 页面每 2 秒读取 `http://127.0.0.1:8799/status`，治疗页实时显示「硬件已接入 / 单片机未接入 / 桥接未启动」
+本项目硬件方案为 **ST-LINK（SWD）**，通过 `STM32_Programmer_CLI` 直接读写单片机 SRAM 中的遥测结构。
 
-`/status` 返回字段：`online`（串口是否打开）、`port`、`state`（1 治疗中）、`run_seconds`、`freq_a`、`amp`、`firmware`（是否收到固件回传）、`reason`。
+1. 安装 **STM32CubeProgrammer**（提供 `STM32_Programmer_CLI.exe`），并保证 ST-LINK 驱动正常
+2. 烧录带遥测的固件：`硬件联动_便携包\烧录_网页波形版.bat`（`firmware\ddslink.hex`）
+3. 双击 `硬件联动_便携包\启动硬件联动.bat`，桥接监听 `http://127.0.0.1:8799`
+4. 页面每 2 秒读取 `/status`，治疗页实时显示「硬件已接入 / ST-LINK 未连接 / 桥接未启动」
+
+`/status` 返回字段：`online`、`state`（1 治疗中）、`run_seconds`、`freq_a`、`freq_b`、`delta_f`、`amp`、`today_count`、`vdd_mv`、`error`、`reason`（`no-stlink` / `read-failed` / `short-read` / `old-firmware`）。
+
+演示模式：在网址后加 `?hwdemo=1`，页面 5 秒后模拟“硬件接入”，明细会标注【演示模式·模拟数据】。
 
 ## 离线演示版
 
