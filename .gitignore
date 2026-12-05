@@ -14,3 +14,6 @@ mysql/
 
 # 截图与草稿
 .screenshots/
+
+# 便携包中的第三方工具（Zadig / stlink），体积大且可重新下载
+硬件联动_便携包/tools/

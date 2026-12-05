@@ -1,5 +1,5 @@
 /* GES-100 PWA · 离线缓存 */
-const CACHE = 'ges-pwa-v5';
+const CACHE = 'ges-pwa-v6';
 const ASSETS = [
   './index.html',
   './manifest.webmanifest',
