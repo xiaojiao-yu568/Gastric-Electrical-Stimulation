@@ -1019,7 +1019,6 @@ function hwSync(state) {
   const cmd = (state === 'rampup' || state === 'running') ? 'on' : 'off';
   if (cmd === hwLast) return;
   hwLast = cmd;
-  if (window.GES_OFFLINE) return;   // 离线演示版无硬件桥接，不发请求
   fetch(HW_URL + '/' + cmd).catch(() => {});   // 桥接未启动时静默失败，不影响界面
 }
 
