@@ -6,7 +6,11 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "setup": "node setup.js"
+    "setup": "node setup.js",
+    "hl7": "node hl7/server.js",
+    "hl7:test": "node hl7/test-send.js",
+    "hl7:mock": "node hl7/mock-his.js",
+    "hl7:oru": "node hl7/send-oru.js"
   },
   "dependencies": {
     "mysql2": "^3.11.5"

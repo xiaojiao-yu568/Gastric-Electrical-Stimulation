@@ -108,6 +108,18 @@ db: { host: '127.0.0.1', port: 3307, user: 'ges_app', password: '...', database:
 
 桥接返回 `Access-Control-Allow-Origin: *`，因此 `file://` 本地文件、GitHub Pages（https）、本地 8788 三种来源都能读取硬件状态。
 
+## HL7 v2.5.1 接口（HIMS 联调）
+
+`server/hl7/` 提供 HL7 v2.5.1 接口：接收 `ADT^A01/A04/A08` 患者消息与 `ORM^O01` 医嘱，生成并回传 `ORU^R01` 治疗记录，传输层为 MLLP（TCP，默认 6661）。
+
+```bash
+cd server
+node hl7/server.js      # 启动 HL7 接口
+node hl7/test-send.js   # 模拟 HIS 发送 ADT + ORM
+```
+
+字段映射、ACK 规则与已知限制见 [server/hl7/README.md](server/hl7/README.md)。
+
 ## 离线演示版
 
 `胃电刺激治疗系统UI-离线版.html` 内嵌全部演示数据，双击即可打开，无需后端与数据库，适合断网演示；硬件状态卡片与 LED 联动同样可用（见上一节）。
